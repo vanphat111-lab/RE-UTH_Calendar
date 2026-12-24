@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from uth_core.api import health, protocol
 from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
+from uth_core.infrastructure.users import PostgresUsers
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -17,6 +18,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logging.configure(config.log_level)
         engine = database.create_database(config.database_url.get_secret_value())
         app.state.engine = engine
+        app.state.users = PostgresUsers(engine)
         try:
             async with httpx.AsyncClient(timeout=10, trust_env=False) as http:
                 app.state.http = http

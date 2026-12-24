@@ -6,8 +6,9 @@ from fastapi import Depends, Request
 from httpx import ASGITransport, AsyncClient
 
 from uth_core.api.protocol import success
-from uth_core.api.v1.dependencies import Identity, admin, client_id, identity
+from uth_core.api.v1.dependencies import admin, client_id, identity
 from uth_core.bootstrap.app import create_app
+from uth_core.modules.users import Identity
 
 
 @pytest.mark.asyncio

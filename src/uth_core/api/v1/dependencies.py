@@ -1,15 +1,10 @@
-from dataclasses import dataclass
 from secrets import compare_digest
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-
-@dataclass(frozen=True)
-class Identity:
-    client_id: str
-    external_id: str
+from uth_core.modules.users import Identity, Users
 
 
 async def client_id(
@@ -39,3 +34,11 @@ async def admin(request: Request, user: Annotated[Identity, Depends(identity)]) 
     if user.external_id not in request.app.state.settings.admin_ids.get(user.client_id, ()):
         raise HTTPException(403)
     return user
+
+
+async def active_user(request: Request, user: Annotated[Identity, Depends(identity)]) -> int:
+    users: Users = request.app.state.users
+    access = await users.consume(user)
+    if access.retry_after:
+        raise HTTPException(429, headers={"Retry-After": str(access.retry_after)})
+    return access.user_id
