@@ -9,6 +9,8 @@ from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
 from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
+from uth_core.integrations.uth.calendar import UthCalendar
+from uth_core.integrations.uth.portal import token_expiry
 from uth_core.integrations.uth.transport import UthLogin
 from uth_core.modules.sessions import Sessions
 
@@ -29,14 +31,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ):
                 app.state.http = http
                 app.state.sessions = None
+                app.state.uth_calendar = None
                 if config.encryption_key:
                     cipher = Cipher(config.encryption_key.get_secret_value())
+                    transport = UthLogin(pool, config.uth_concurrency)
                     sessions = Sessions(
-                        PostgresSessions(engine, cipher),
-                        UthLogin(pool, config.uth_concurrency),
+                        PostgresSessions(engine, cipher, token_expiry),
+                        transport,
                         config.uth_cache_size,
                     )
                     app.state.sessions = sessions
+                    app.state.uth_calendar = UthCalendar(sessions, transport)
                     try:
                         yield
                     finally:

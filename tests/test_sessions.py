@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from uth_core.bootstrap.app import create_app
 from uth_core.infrastructure.sessions import Cipher, PostgresSessions
+from uth_core.integrations.uth.portal import token_expiry
 from uth_core.modules.sessions import (
     Account,
     Credentials,
@@ -45,6 +46,8 @@ class Login:
     async def login(self, user_id: int, provider: Provider, credentials: Credentials) -> Session:
         self.count += 1
         token = f"fixture-{user_id}-{provider}-{self.count}"
+        if provider == Provider.PORTAL:
+            token += ".eyJleHAiOjQxMDI0NDQ4MDB9.example"
         self.started.set()
         await self.release.wait()
         return Session(provider, token, datetime.now(UTC) + timedelta(hours=1))
@@ -136,7 +139,7 @@ async def test_restart_and_account_race(monkeypatch: pytest.MonkeyPatch) -> None
                     "password": cipher.encrypt("private"),
                 },
             )
-        sessions = Sessions(PostgresSessions(engine, cipher), Login())
+        sessions = Sessions(PostgresSessions(engine, cipher, token_expiry), Login())
         original = await sessions.get(uid, Provider.PORTAL)
         await sessions.get(uid, Provider.THNN)
         await sessions.get(uid, Provider.COURSE)
@@ -169,7 +172,8 @@ async def test_restart_and_account_race(monkeypatch: pytest.MonkeyPatch) -> None
         engine = app.state.engine
         async with engine.begin() as conn:
             await conn.execute(
-                text("UPDATE school_sessions SET expires_at=now() WHERE user_id=:uid"), {"uid": uid}
+                text("UPDATE school_sessions SET session_encrypted=:token WHERE user_id=:uid"),
+                {"uid": uid, "token": cipher.encrypt("old.eyJleHAiOjF9.example")},
             )
         await restored.get(uid, Provider.PORTAL)
         assert login.count == 4

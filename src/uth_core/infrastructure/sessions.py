@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -24,17 +25,20 @@ class Cipher:
 
 
 class PostgresSessions:
-    def __init__(self, engine: AsyncEngine, cipher: Cipher) -> None:
+    def __init__(
+        self, engine: AsyncEngine, cipher: Cipher, portal_expiry: Callable[[str], datetime]
+    ) -> None:
         self.engine = engine
         self.cipher = cipher
+        self.portal_expiry = portal_expiry
 
     async def load(self, user_id: int, provider: Provider) -> Account:
         async with self.engine.connect() as conn:
             result = await conn.execute(
                 text("""
-                SELECT a.updated_at,a.username_encrypted,a.password_encrypted,
+                SELECT u.external_id,a.updated_at,a.username_encrypted,a.password_encrypted,
                        s.session_encrypted,s.expires_at
-                FROM school_accounts a LEFT JOIN school_sessions s
+                FROM school_accounts a JOIN users u ON u.id=a.user_id LEFT JOIN school_sessions s
                   ON s.user_id=a.user_id AND s.provider=:provider
                   AND s.updated_at >= a.updated_at
                 WHERE a.user_id=:uid
@@ -47,12 +51,18 @@ class PostgresSessions:
         portal = None
         expiry = row["expires_at"]
         if provider == Provider.PORTAL and expiry and expiry > datetime.now(UTC):
-            portal = Session(provider, self.cipher.decrypt(row["session_encrypted"]), expiry)
+            try:
+                token = self.cipher.decrypt(row["session_encrypted"])
+                portal = Session(provider, token, min(expiry, self.portal_expiry(token)))
+            except SessionError:
+                # Corrupt cached sessions are replaceable. Credential failures below must propagate.
+                portal = None
         return Account(
             row["updated_at"],
             Credentials(
                 self.cipher.decrypt(row["username_encrypted"]),
                 self.cipher.decrypt(row["password_encrypted"]),
+                row["external_id"],
             ),
             portal,
         )
