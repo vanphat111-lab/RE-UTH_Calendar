@@ -1,13 +1,7 @@
 # Chống spam
 
-[← Mục lục](../README.md) · uthCalendar / Thành phần ứng dụng
+[← Mục lục](../README.md) · [Quy tắc cũ](https://github.com/vanphat111-lab/uthCalendar/blob/989aeae83cb04059cd3dec5269b396d021f0c958/source/rate_limit.py)
 
-Core kiểm tra banned_until, spam_violations và last_violation_at. Frontend có thể hạn chế tương tác rác cục bộ.
+Mỗi thao tác user có giới hạn gọi dependency active_user một lần. Không áp dụng cho health, SSE, ACK hoặc job nền. Mỗi cặp client_id và external_id có ba cửa sổ độc lập bắt đầu từ lượt đầu tiên. Cho phép 10 lượt trong 60 giây, 50 trong 3600 giây và 80 trong 86400 giây.
 
-## Luồng xử lý
-
-Giữ ngưỡng và quy tắc reset từ rate_limit.py. Counter phút, giờ, ngày có thể nằm RAM. Ghi ban và vi phạm vào users, kiểm tra hết hạn tại lúc đọc.
-
-## Điều kiện kiểm thử
-
-Counter RAM mất khi restart. Nếu cần giữ chính xác cửa sổ cũ, bổ sung trạng thái PostgreSQL trước chuyển đổi. Chưa giả định ngưỡng mới.
+Lượt vượt ngưỡng tăng số vi phạm n rồi ban 2^n phút, tối đa tới mốc biểu diễn được của datetime. Khi đang ban, trả 429 kèm Retry-After và không tăng counter. Hết ban vẫn giữ số vi phạm. PostgreSQL giữ counter qua restart bằng [users.spam_windows](../db/users.md). User chưa đăng ký có thể bị ban mà không tạo school_accounts hay user_retention.

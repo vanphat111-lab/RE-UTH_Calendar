@@ -11,7 +11,7 @@ def create_database(url: str) -> AsyncEngine:
 async def ready(engine: AsyncEngine, deadline_seconds: float) -> bool:
     try:
         async with asyncio.timeout(deadline_seconds), engine.connect() as connection:
-            await connection.execute(text("SELECT 1 FROM users LIMIT 1"))
+            await connection.execute(text("SELECT spam_windows FROM users LIMIT 1"))
     except Exception:
         # Driver errors can include credentials. Expose only availability.
         return False
