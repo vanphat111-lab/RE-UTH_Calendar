@@ -1,0 +1,1531 @@
+openapi: 3.1.0
+info:
+  title: uthCalendar Core
+  version: 1.0.0-draft
+security:
+- Bearer: []
+paths:
+  /v1/account:
+    get:
+      tags:
+      - account
+      operationId: get_account
+      summary: Trạng thái đăng ký
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: registered, updated_at
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Account'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      tags:
+      - account
+      operationId: put_account
+      summary: username, password
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: registered, updated_at
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Account'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+                  writeOnly: true
+              required:
+              - username
+              - password
+              additionalProperties: false
+  /v1/schedules/day:
+    get:
+      tags:
+      - schedules
+      operationId: get_schedules_day
+      summary: date
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: date, classes[]
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Day'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/schedules/week:
+    get:
+      tags:
+      - schedules
+      operationId: get_schedules_week
+      summary: date thuộc tuần
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: start_date, end_date, days[]
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      start_date:
+                        type: string
+                        format: date
+                      end_date:
+                        type: string
+                        format: date
+                      days:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Day'
+                    required:
+                    - start_date
+                    - end_date
+                    - days
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/deadlines:
+    get:
+      tags:
+      - deadlines
+      operationId: get_deadlines
+      summary: start_date và days tùy chọn
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 7
+      responses:
+        '200':
+          description: course, thnn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      course:
+                        $ref: '#/components/schemas/SourceResult'
+                      thnn:
+                        $ref: '#/components/schemas/SourceResult'
+                    required:
+                    - course
+                    - thnn
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/deadlines/{source}/{id}:
+    patch:
+      tags:
+      - deadlines
+      operationId: patch_deadlines_source_id
+      summary: completed boolean
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      - name: source
+        in: path
+        required: true
+        schema:
+          enum:
+          - course
+          - thnn
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      completed:
+                        type: boolean
+                    required:
+                    - completed
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                completed:
+                  type: boolean
+              required:
+              - completed
+              additionalProperties: false
+  /v1/notifications/settings:
+    get:
+      tags:
+      - notifications
+      operationId: get_notifications_settings
+      summary: Đọc cấu hình
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: schedule_enabled, deadline_enabled, schedule_muted_date
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Settings'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      tags:
+      - notifications
+      operationId: patch_notifications_settings
+      summary: Các cờ cần đổi
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: cấu hình mới
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Settings'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                schedule_enabled:
+                  type: boolean
+                deadline_enabled:
+                  type: boolean
+              additionalProperties: false
+              minProperties: 1
+  /v1/notifications/schedules/mute:
+    put:
+      tags:
+      - notifications
+      operationId: put_notifications_schedules_mute
+      summary: date hôm nay
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '204':
+          description: No Content
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date:
+                  type: string
+                  format: date
+              required:
+              - date
+              additionalProperties: false
+  /v1/calendar:
+    get:
+      tags:
+      - calendar
+      operationId: get_calendar
+      summary: Trạng thái
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: sources, connected, delete_pending, last_synced_at
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      sources:
+                        $ref: '#/components/schemas/Sources'
+                      connected:
+                        type: boolean
+                      delete_pending:
+                        type: boolean
+                      last_synced_at:
+                        anyOf:
+                        - type: string
+                          format: date-time
+                        - type: 'null'
+                    required:
+                    - sources
+                    - connected
+                    - delete_pending
+                    - last_synced_at
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      tags:
+      - calendar
+      operationId: delete_calendar
+      summary: Xóa sự kiện và ngắt kết nối
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: delete_pending
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      delete_pending:
+                        type: boolean
+                    required:
+                    - delete_pending
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/calendar/sources:
+    patch:
+      tags:
+      - calendar
+      operationId: patch_calendar_sources
+      summary: portal và/hoặc deadline boolean
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: sources
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      sources:
+                        $ref: '#/components/schemas/Sources'
+                    required:
+                    - sources
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                portal:
+                  type: boolean
+                deadline:
+                  type: boolean
+              additionalProperties: false
+              minProperties: 1
+  /v1/calendar/connect/{provider}:
+    post:
+      tags:
+      - calendar
+      operationId: post_calendar_connect_provider
+      summary: Bắt đầu kết nối theo provider
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: URL cấp quyền hoặc trạng thái liên kết
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/calendar/accounts:
+    get:
+      tags:
+      - calendar
+      operationId: get_calendar_accounts
+      summary: Tài khoản đã kết nối
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: accounts[]
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      accounts:
+                        type: array
+                        items:
+                          type: object
+                    required:
+                    - accounts
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/calendar/accounts/{id}/calendars:
+    get:
+      tags:
+      - calendar
+      operationId: get_calendar_accounts_id_calendars
+      summary: ID tài khoản
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: calendars[]
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      calendars:
+                        type: array
+                        items:
+                          type: object
+                    required:
+                    - calendars
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/calendar/destinations/{id}:
+    put:
+      tags:
+      - calendar
+      operationId: put_calendar_destinations_id
+      summary: ID tài khoản và body calendar_id
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                calendar_id:
+                  type: string
+              required:
+              - calendar_id
+              additionalProperties: false
+  /v1/calendar/sync:
+    post:
+      tags:
+      - calendar
+      operationId: post_calendar_sync
+      summary: Đồng bộ nguồn đang bật
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: ACCEPTED
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/calendar/cleanup:
+    get:
+      tags:
+      - calendar
+      operationId: get_calendar_cleanup
+      summary: Đọc tiến độ dọn
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: trạng thái
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/donations:
+    post:
+      tags:
+      - donations
+      operationId: post_donations
+      summary: amount VND
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: order_code, amount, payment_url
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      amount:
+                        type: integer
+                      order_code:
+                        type: string
+                      payment_url:
+                        type: string
+                    required:
+                    - amount
+                    - order_code
+                    - payment_url
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: integer
+                  minimum: 1
+              required:
+              - amount
+              additionalProperties: false
+  /v1/feedback:
+    post:
+      tags:
+      - feedback
+      operationId: post_feedback
+      summary: message
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: gửi tới admin
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+              required:
+              - message
+              additionalProperties: false
+  /v1/system/status:
+    get:
+      tags:
+      - system
+      operationId: get_system_status
+      summary: Kiểm tra kết nối
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: trạng thái và latency_ms từng nguồn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      portal:
+                        type: object
+                      course:
+                        type: object
+                      thnn:
+                        type: object
+                      database:
+                        type: object
+                    required:
+                    - portal
+                    - course
+                    - thnn
+                    - database
+                    additionalProperties: false
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/retention/confirm:
+    post:
+      tags:
+      - retention
+      operationId: post_retention_confirm
+      summary: request_id đang chờ
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '204':
+          description: No Content
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                request_id:
+                  type: string
+                  format: uuid
+              required:
+              - request_id
+              additionalProperties: false
+  /v1/retention/delete:
+    post:
+      tags:
+      - retention
+      operationId: post_retention_delete
+      summary: request_id đang chờ
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '204':
+          description: No Content
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                request_id:
+                  type: string
+                  format: uuid
+              required:
+              - request_id
+              additionalProperties: false
+  /v1/admin/stats:
+    get:
+      tags:
+      - admin
+      operationId: get_admin_stats
+      summary: Tổng quan
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: thống kê
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/broadcasts:
+    post:
+      tags:
+      - admin
+      operationId: post_admin_broadcasts
+      summary: content đã xác nhận
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: job_id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Job'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+              required:
+              - content
+              additionalProperties: false
+  /v1/admin/scans/portal:
+    post:
+      tags:
+      - admin
+      operationId: post_admin_scans_portal
+      summary: Quét Portal
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: job_id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Job'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/scans/deadlines:
+    post:
+      tags:
+      - admin
+      operationId: post_admin_scans_deadlines
+      summary: Quét Course và THNN
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: job_id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Job'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/weather/refresh:
+    post:
+      tags:
+      - admin
+      operationId: post_admin_weather_refresh
+      summary: Cập nhật thời tiết
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: job_id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Job'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/retention/stats:
+    get:
+      tags:
+      - admin
+      operationId: get_admin_retention_stats
+      summary: Thống kê retention
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '200':
+          description: thống kê
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/retention/request-all:
+    post:
+      tags:
+      - admin
+      operationId: post_admin_retention_request-all
+      summary: Yêu cầu tất cả xác nhận
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: job_id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Job'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/retention/cleanup:
+    post:
+      tags:
+      - admin
+      operationId: post_admin_retention_cleanup
+      summary: Dọn người dùng quá hạn
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: job_id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Job'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/retention/maintenance:
+    post:
+      tags:
+      - admin
+      operationId: post_admin_retention_maintenance
+      summary: Chạy bảo trì
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      responses:
+        '202':
+          description: job_id
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Job'
+                  meta:
+                    type: object
+                    properties:
+                      trace_id:
+                        type: string
+                    required:
+                    - trace_id
+                    additionalProperties: false
+                required:
+                - data
+                - meta
+                additionalProperties: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/events/stream:
+    get:
+      tags:
+      - sse
+      operationId: get_events_stream
+      summary: Accept text/event-stream
+      parameters:
+      - name: Last-Event-ID
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/deliveries/{id}/result:
+    put:
+      tags:
+      - ack
+      operationId: put_deliveries_id_result
+      summary: attempt_id, status, error nếu lỗi
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: No Content
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ack'
+components:
+  parameters:
+    EndUser:
+      name: X-End-User-Id
+      in: header
+      required: true
+      schema:
+        type: string
+  securitySchemes:
+    Bearer:
+      type: http
+      scheme: bearer
+  responses:
+    Error:
+      description: Problem Details
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        code:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        retryable:
+          type: boolean
+        trace_id:
+          type: string
+      required:
+      - code
+      - status
+    Account:
+      type: object
+      properties:
+        registered:
+          type: boolean
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      required:
+      - registered
+      - updated_at
+      additionalProperties: false
+    Settings:
+      type: object
+      properties:
+        schedule_enabled:
+          type: boolean
+        deadline_enabled:
+          type: boolean
+        schedule_muted_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+      required:
+      - schedule_enabled
+      - deadline_enabled
+      - schedule_muted_date
+      additionalProperties: false
+    Sources:
+      type: object
+      properties:
+        portal:
+          type: boolean
+        deadline:
+          type: boolean
+      required:
+      - portal
+      - deadline
+      additionalProperties: false
+    Job:
+      type: object
+      properties:
+        status:
+          const: ACCEPTED
+        job_id:
+          type: string
+          format: uuid
+      required:
+      - status
+      - job_id
+      additionalProperties: false
+    Day:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Class'
+      required:
+      - date
+      - classes
+      additionalProperties: false
+    Class:
+      type: object
+      required:
+      - subject
+      properties:
+        subject:
+          type: string
+        room:
+          anyOf:
+          - type: string
+          - type: 'null'
+        campus:
+          anyOf:
+          - type: string
+          - type: 'null'
+        start_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+        end_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+        start_period:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        end_period:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        suspended:
+          type: boolean
+        course_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+        weather:
+          anyOf:
+          - type: object
+          - type: 'null'
+    Deadline:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        course_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+        due_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        completed:
+          type: boolean
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - id
+      - title
+      - course_name
+      - due_at
+      - completed
+      - url
+      additionalProperties: false
+    SourceResult:
+      oneOf:
+      - type: object
+        properties:
+          status:
+            const: SUCCESS
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/Deadline'
+        required:
+        - status
+        - items
+        additionalProperties: false
+      - type: object
+        properties:
+          status:
+            const: ERROR
+          error:
+            type: object
+        required:
+        - status
+        - error
+        additionalProperties: false
+    Ack:
+      oneOf:
+      - type: object
+        properties:
+          attempt_id:
+            type: string
+            format: uuid
+          status:
+            const: DELIVERED
+        required:
+        - attempt_id
+        - status
+        additionalProperties: false
+      - type: object
+        properties:
+          attempt_id:
+            type: string
+            format: uuid
+          status:
+            enum:
+            - RETRYABLE_FAILURE
+            - PERMANENT_FAILURE
+          error:
+            type: object
+            required:
+            - code
+            properties:
+              code:
+                type: string
+              retry_after:
+                type: integer
+                minimum: 0
+        required:
+        - attempt_id
+        - status
+        - error
+        additionalProperties: false

@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "delivery_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "attempt_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "recipient_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "trace_id": {
+      "type": "string"
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "delivery_id",
+    "attempt_id",
+    "recipient_id",
+    "schema_version",
+    "created_at",
+    "expires_at",
+    "trace_id",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "schedule.reminder": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "allow_mute": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "date",
+        "classes",
+        "allow_mute"
+      ],
+      "additionalProperties": false
+    },
+    "deadline.reminder": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "enum": [
+            "course",
+            "thnn"
+          ]
+        },
+        "start_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "days": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "source",
+        "start_date",
+        "days",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "payment.confirmed": {
+      "type": "object",
+      "properties": {
+        "order_code": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "order_code",
+        "amount"
+      ],
+      "additionalProperties": false
+    },
+    "retention.requested": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "requested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "request_id",
+        "requested_at",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "admin.broadcast": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "admin.feedback": {
+      "type": "object",
+      "required": [
+        "message"
+      ],
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "admin.report": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "succeeded": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "job_id",
+        "operation",
+        "status",
+        "total",
+        "succeeded",
+        "failed"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
