@@ -3,6 +3,8 @@ x-core: &core
   environment:
     DATABASE_URL: postgresql+asyncpg://uth:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db/uth
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    CLIENT_TOKENS:
+    ADMIN_IDS:
   read_only: true
   tmpfs: [/tmp]
   logging:
