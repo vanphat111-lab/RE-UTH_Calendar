@@ -57,3 +57,18 @@ Chạy ngoài Docker sau khi nâng schema trên DB dev bằng lệnh sau.
 ```sh
 PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app --factory --port 8080 --no-access-log
 ```
+
+## Phạm vi giai đoạn 1
+
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Các dependency xác thực, quyền và chống spam đã kiểm thử bằng route chỉ có trong test. 34 operation trong schemas/openapi.yaml là mục tiêu các giai đoạn sau.
+
+CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
+
+| Dependency trong api/v1/dependencies.py | Dùng cho |
+|---|---|
+| client_id | SSE và ACK, không cần header user |
+| identity | Xác nhận client và header user, chưa ghi DB |
+| active_user | Thao tác người dùng có giới hạn, trả users.id hoặc 429 |
+| admin | Đối chiếu cặp client và user với cấu hình, không yêu cầu admin đã đăng ký |
+
+Migration 0002 thêm spam_windows. Khi nâng từ baseline cần chạy lại alembic upgrade head trước khi Core sẵn sàng.

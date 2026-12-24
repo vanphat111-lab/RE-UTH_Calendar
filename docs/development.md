@@ -30,7 +30,7 @@
 
 ## Phát triển cho Docker
 
-- Cấu hình qua biến môi trường. Giữ secret bên ngoài image. Cập nhật .env.example và compose.yaml khi thêm biến.
+- Cấu hình qua biến môi trường. Giữ secret bên ngoài image. Cập nhật .env.example và docker-compose.yaml khi thêm biến.
 - Core chạy một worker, filesystem chỉ đọc, ghi log JSON ra stdout. Dùng /tmp cho file tạm và PostgreSQL cho trạng thái cần phục hồi. Không dùng localhost để gọi service khác trong Compose.
 - Mở resource trong lifespan và đóng khi nhận SIGTERM. Migration chạy riêng trước Core. Cập nhật danh sách COPY và .dockerignore nếu thêm tài nguyên runtime.
 - Trước khi tích hợp, pull origin/dev vào feature. Chạy test cả ngoài container và smoke test Compose trên database riêng trong CI.
