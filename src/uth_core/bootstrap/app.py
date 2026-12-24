@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI
 
-from uth_core.api import health
+from uth_core.api import health, protocol
 from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
 
@@ -26,5 +26,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="uthCalendar Core", version="1.0.0", lifespan=lifespan, redoc_url=None)
     app.state.settings = config
+    protocol.install(app)
     app.include_router(health.router)
     return app
