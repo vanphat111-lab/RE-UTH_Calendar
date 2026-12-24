@@ -7,7 +7,10 @@ from fastapi import FastAPI
 from uth_core.api import health, protocol
 from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
+from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
+from uth_core.integrations.uth.transport import UthLogin
+from uth_core.modules.sessions import Sessions
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -20,9 +23,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engine = engine
         app.state.users = PostgresUsers(engine)
         try:
-            async with httpx.AsyncClient(timeout=10, trust_env=False) as http:
+            async with (
+                httpx.AsyncClient(timeout=10, trust_env=False) as http,
+                httpx.AsyncHTTPTransport(retries=0, trust_env=False) as pool,
+            ):
                 app.state.http = http
-                yield
+                app.state.sessions = None
+                if config.encryption_key:
+                    cipher = Cipher(config.encryption_key.get_secret_value())
+                    sessions = Sessions(
+                        PostgresSessions(engine, cipher),
+                        UthLogin(pool, config.uth_concurrency),
+                        config.uth_cache_size,
+                    )
+                    app.state.sessions = sessions
+                    try:
+                        yield
+                    finally:
+                        await sessions.close()
+                else:
+                    yield
         finally:
             await engine.dispose()
 

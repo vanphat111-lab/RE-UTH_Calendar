@@ -5,6 +5,9 @@ x-core: &core
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
     CLIENT_TOKENS:
     ADMIN_IDS:
+    ENCRYPTION_KEY:
+    UTH_CONCURRENCY: ${UTH_CONCURRENCY:-3}
+    UTH_CACHE_SIZE: ${UTH_CACHE_SIZE:-1024}
   read_only: true
   tmpfs: [/tmp]
   logging:
