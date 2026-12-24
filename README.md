@@ -72,3 +72,20 @@ CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS �
 | admin | Đối chiếu cặp client và user với cấu hình, không yêu cầu admin đã đăng ký |
 
 Migration 0002 thêm spam_windows. Khi nâng từ baseline cần chạy lại alembic upgrade head trước khi Core sẵn sàng.
+
+## Image phát hành trên GHCR
+
+Mỗi push vào main chạy kiểm tra code và PostgreSQL. Khi các bước này đạt, GitHub Actions build một image linux/amd64 bằng Buildx, chạy migration và kiểm tra /healthz, /readyz với chính image đó. Workflow dùng cache GitHub Actions và GITHUB_TOKEN với quyền packages:write cho job phát hành.
+
+- `ghcr.io/vanphat111-lab/re-uth_calendar:<sha>` dùng 7 ký tự đầu của SHA tại đầu nhánh trong lần push.
+- `ghcr.io/vanphat111-lab/re-uth_calendar:latest` chỉ cập nhật nếu SHA vẫn là đầu main. Push nhánh khác và pull request chỉ kiểm thử.
+
+Sau lần phát hành đầu tiên, trên máy x86-64 có Docker Compose và .env đã cấu hình, dùng lệnh sau để chạy image đã build. Với package private, đăng nhập GHCR bằng tài khoản có quyền đọc package trước khi pull.
+
+```sh
+export CORE_IMAGE=ghcr.io/vanphat111-lab/re-uth_calendar:latest
+docker compose pull
+docker compose up --no-build --pull never --wait
+```
+
+Có thể thay latest bằng SHA ngắn để chọn phiên bản cụ thể. Kiểm tra tương thích schema trước khi hạ phiên bản. Workflow phát hành lên registry. Việc cập nhật container trên máy chủ là bước riêng.

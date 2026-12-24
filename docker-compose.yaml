@@ -28,12 +28,14 @@ services:
       timeout: 3s
       retries: 20
   migrate:
+    image: ${CORE_IMAGE:-reuth-migrate:local}
     <<: *core
     depends_on:
       db:
         condition: service_healthy
     command: ["alembic", "upgrade", "head"]
   core:
+    image: ${CORE_IMAGE:-reuth-core:local}
     <<: *core
     depends_on:
       migrate:
