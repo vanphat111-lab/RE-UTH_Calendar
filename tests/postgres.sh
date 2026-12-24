@@ -10,3 +10,4 @@ alembic upgrade head
 psql -X -v ON_ERROR_STOP=1 -f tests/schema.sql
 alembic downgrade base
 alembic upgrade head
+UTH_TEST_DB=1 pytest -q
