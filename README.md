@@ -89,3 +89,13 @@ docker compose up --no-build --pull never --wait
 ```
 
 Có thể thay latest bằng SHA ngắn để chọn phiên bản cụ thể. Kiểm tra tương thích schema trước khi hạ phiên bản. Workflow phát hành lên registry. Việc cập nhật container trên máy chủ là bước riêng.
+
+## C04 · Kết nối UTH
+
+Core đọc ENCRYPTION_KEY từ môi trường. Dùng khóa Fernet hiện tại khi có dữ liệu cũ. Với database mới, có thể tạo khóa bằng lệnh sau và lưu kín trong .env hoặc kho secret của môi trường triển khai.
+
+```sh
+uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+```
+
+Không thay khóa khi khởi động lại. Thiếu khóa thì app.state.sessions là None, health và các chức năng Core độc lập vẫn chạy. Khóa sai định dạng làm startup thất bại. Xem [phiên UTH](docs/components/sessions.md) và [adapter](docs/components/uth.md). C04 chỉ cung cấp dịch vụ nội bộ. API liên kết tài khoản thuộc C05.

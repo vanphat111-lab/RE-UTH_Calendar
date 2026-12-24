@@ -4,7 +4,7 @@
 
 **Mục tiêu hiện tại** là hoàn thành Core độc lập với mọi frontend. Core chạy một process cùng PostgreSQL, phục vụ REST, SSE và ACK. Dùng client HTTP trong tests để gọi API, đọc stream và gửi kết quả giả lập. Không cần bot token, polling, renderer, callback hay mã trong src/uth_telegram. Lập kế hoạch frontend riêng sau khi Core đạt mốc 5.
 
-Đã triển khai C01–C03. Các API nghiệp vụ từ C04 trở đi vẫn đang chờ. Mỗi dòng tương ứng một nhánh từ dev, merge về dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
+Đã triển khai C01–C04. Các API nghiệp vụ từ C05 trở đi vẫn đang chờ. Mỗi dòng tương ứng một nhánh từ dev, merge về dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
 
 ## 1. Khởi động Core và định danh
 
@@ -14,7 +14,7 @@
 | C02 | feat(core-api) | C01 | api/v1, trace_id, Problem Details, Bearer → client_id, X-End-User-Id và quyền admin. Phân biệt 401, 403, 422. Không buộc SSE và ACK có header user |
 | C03 | feat(core-users) | C02 | modules/users, modules/spam và repository. Test tạo đồng thời, cách ly client, ban trước đăng ký, hết ban. Đối chiếu ngưỡng spam ở [commit gốc](sources.md) |
 
-**C01–C03 đã có test. Tiếp theo là C04.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 34 operation. Không thêm SDK provider ở bước này.
+**C01–C04 đã có test. Tiếp theo là C05.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 34 operation. Không thêm SDK provider ở bước này.
 
 ## 2. Liên kết tài khoản và tra cứu
 
@@ -57,6 +57,6 @@ Nhánh **feat(core-release-checks)** sau C10–C14. Chỉ đưa dev lên main kh
 
 ## Điểm cần chốt trước khi triển khai từng phần
 
-- C04 cần xác minh khóa và ciphertext cũ. C05 phải chặn đổi trên dữ liệu Calendar cũ nếu C11 chưa bảo đảm ngắt đồng bộ an toàn.
+- C04 đã kiểm thử tương thích Fernet bằng fixture. Cần đối soát khóa và dữ liệu thật trước migration. C05 phải chặn đổi trên dữ liệu Calendar cũ nếu C11 chưa bảo đảm ngắt đồng bộ an toàn.
 - C09 cần chốt lưu kết quả ACK. C12 cần chốt bằng chứng block, mốc giao và thứ tự đợt admin qua restart. Các [đề xuất](proposals.md) cần revision Alembic mới nếu thay đổi schema.
 - Mỗi nhánh bổ sung test thành công, lỗi và chạy lặp khi phù hợp. Cập nhật tài liệu cùng code, chạy `make check` và `make test-db` nếu thay đổi persistence.
