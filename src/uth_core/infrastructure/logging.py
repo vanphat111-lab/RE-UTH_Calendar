@@ -6,7 +6,20 @@ import structlog
 
 def safe_fields(logger: Any, method: str, fields: structlog.typing.EventDict) -> dict[str, Any]:
     # Event names must be constants. Drop raw payloads and exception strings.
-    allowed = {"event", "trace_id", "status", "duration_ms", "error_type", "method", "route"}
+    allowed = {
+        "event",
+        "trace_id",
+        "status",
+        "duration_ms",
+        "error_type",
+        "method",
+        "route",
+        "provider",
+        "operation",
+        "upstream_status",
+        "response_kind",
+        "challenge",
+    }
     return {key: value for key, value in fields.items() if key in allowed}
 
 

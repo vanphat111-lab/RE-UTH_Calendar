@@ -6,6 +6,9 @@ import httpx
 
 from uth_core.modules.sessions import Credentials, Provider, Session, SessionError
 
+HTML_ACCEPT = (
+    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
+)
 ORIGINS = {Provider.COURSE: "https://courses.ut.edu.vn", Provider.THNN: "https://thnn.ut.edu.vn"}
 
 
@@ -21,7 +24,7 @@ class Form(HTMLParser):
 async def login(http: httpx.AsyncClient, provider: Provider, credentials: Credentials) -> Session:
     url = "/login/index.php"
     form = Form()
-    form.feed((await http.get(url)).text)
+    form.feed((await http.get(url, headers={"Accept": HTML_ACCEPT}, timeout=20)).text)
     if not form.token:
         raise SessionError("INVALID_MOODLE_FORM")
     result = await http.post(
@@ -32,11 +35,22 @@ async def login(http: httpx.AsyncClient, provider: Provider, credentials: Creden
             "username": credentials.username,
             "password": credentials.password,
         },
-        headers={"Origin": ORIGINS[provider], "Referer": ORIGINS[provider] + url},
+        timeout=25,
+        headers={
+            "Accept": HTML_ACCEPT,
+            "Origin": ORIGINS[provider],
+            "Referer": ORIGINS[provider] + url,
+        },
     )
-    if result.url.path == url or result.status_code == 401:
+    returned_form = Form()
+    returned_form.feed(result.text)
+    if result.url.path == url or returned_form.token or result.status_code == 401:
         raise SessionError("INVALID_CREDENTIALS")
-    page = await http.get("/my/courses.php")
+    page = await http.get(
+        "/my/courses.php",
+        timeout=20,
+        headers={"Accept": HTML_ACCEPT, "Referer": ORIGINS[provider] + "/my/"},
+    )
     match = re.search(r'"sesskey"\s*:\s*"([^"]+)"', page.text)
     cookies = tuple(http.cookies.jar)
     if not match or not cookies or page.url.path == url:

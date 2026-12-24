@@ -5,6 +5,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from time import monotonic
 from typing import Protocol
 
 
@@ -28,6 +29,7 @@ class RateLimited(SessionError):
 class Credentials:
     username: str
     password: str
+    external_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,7 @@ class Sessions:
         self._pending: dict[Key, asyncio.Task[Session]] = {}
         self._locks = [asyncio.Lock() for _ in range(128)]
         self._running: set[asyncio.Task[Session]] = set()
+        self._blocked: OrderedDict[Key, tuple[datetime, str, float]] = OrderedDict()
         self._closed = False
 
     def _lock(self, key: Key) -> asyncio.Lock:
@@ -123,7 +126,24 @@ class Sessions:
             if account.portal is not None and account.portal.valid():
                 self._remember(key, account.revision, account.portal)
                 return account.portal
-        session = await self.client.login(user_id, provider, account.credentials)
+            blocked = self._blocked.get(key)
+            if blocked and blocked[0] == account.revision and blocked[2] > monotonic():
+                raise SessionError(blocked[1])
+            self._blocked.pop(key, None)
+        try:
+            session = await self.client.login(user_id, provider, account.credentials)
+        except SessionError as exc:
+            code = str(exc)
+            if (
+                provider == Provider.PORTAL
+                and self._pending.get(key) is asyncio.current_task()
+                and code in {"INVALID_CREDENTIALS", "OTP_REQUIRED", "VERIFICATION_REQUIRED"}
+            ):
+                until = monotonic() + 300 if code == "VERIFICATION_REQUIRED" else float("inf")
+                self._blocked[key] = (account.revision, code, until)
+                if len(self._blocked) > self.capacity:
+                    self._blocked.popitem(last=False)
+            raise
         async with self._lock(key):
             if self._pending.get(key) is not asyncio.current_task():
                 raise SessionError("SESSION_REVOKED")
@@ -161,6 +181,7 @@ class Sessions:
                         return
                 else:
                     return
+            self._blocked.pop(key, None)
             self._pending.pop(key, None)
             self._cache.pop(key, None)
             await self.store.revoke(user_id, provider)
@@ -176,3 +197,4 @@ class Sessions:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self._cache.clear()
+        self._blocked.clear()

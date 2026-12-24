@@ -7,7 +7,7 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 
-from uth_core.integrations.uth.portal import token_expiry
+from uth_core.integrations.uth.portal import USER_AGENT, token_expiry
 from uth_core.integrations.uth.transport import UthLogin, retry_seconds
 from uth_core.modules.sessions import Credentials, Provider, RateLimited, SessionError
 
@@ -19,10 +19,27 @@ CREDS = Credentials("example", "private-value")
 async def test_portal_session() -> None:
     def login(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/api/v1/user/login"
-        assert json.loads(request.content)["username"] == "example"
+        assert request.method == "POST"
+        assert request.headers["user-agent"] == USER_AGENT
+        assert json.loads(request.content) == {
+            "username": "UserA",
+            "password": "private-value",
+            "deviceId": "e37dfda6-8bc3-5435-bc31-0ac95e8db7dd",
+            "deviceModel": "2412DPC0AG",
+            "deviceName": "onyx",
+            "deviceVersion": "15",
+            "platform": "Android",
+            "versionApp": "2.0.26",
+            "lang": "vi",
+            "lat": 0.0,
+            "long": 0.0,
+            "fcmToken": "",
+        }
         return httpx.Response(200, json=json.loads((FIXTURES / "portal.json").read_text()))
 
-    session = await UthLogin(httpx.MockTransport(login)).login(1, Provider.PORTAL, CREDS)
+    session = await UthLogin(httpx.MockTransport(login)).login(
+        1, Provider.PORTAL, Credentials("UserA", CREDS.password, "0042")
+    )
     assert session.expires_at == datetime(2100, 1, 1, tzinfo=UTC)
     assert session.token not in repr(session)
     assert CREDS.password not in repr(CREDS)
@@ -39,7 +56,7 @@ def test_invalid_or_expired(token: str) -> None:
     ("status", "body", "reason"),
     [
         (200, {"success": True}, "OTP_REQUIRED"),
-        (403, {}, "VERIFICATION_REQUIRED"),
+        (403, {}, "UTH_ACCESS_DENIED"),
         (400, {"message": "Sai mật khẩu"}, "INVALID_CREDENTIALS"),
         (200, [], "INVALID_PORTAL_RESPONSE"),
         (503, {}, "UTH_UNAVAILABLE"),
@@ -148,3 +165,25 @@ async def test_provider_concurrency_and_independent_cooldown() -> None:
         await client.login(1, Provider.COURSE, CREDS)
     await asyncio.gather(*(client.login(i, Provider.PORTAL, CREDS) for i in range(8)))
     assert peak == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("challenge", [True, False])
+async def test_forbidden_login_diagnostics(
+    challenge: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from uth_core.infrastructure.logging import configure
+
+    configure("INFO")
+    headers = {"cf-mitigated": "challenge"} if challenge else {}
+    client = UthLogin(
+        httpx.MockTransport(lambda _: httpx.Response(403, headers=headers, text="private-response"))
+    )
+    code = "VERIFICATION_REQUIRED" if challenge else "UTH_ACCESS_DENIED"
+    with pytest.raises(SessionError, match=code):
+        await client.login(1, Provider.PORTAL, CREDS)
+    output = capsys.readouterr().out
+    assert "private-response" not in output and CREDS.password not in output
+    event = json.loads(output)
+    assert event["challenge"] is challenge and event["upstream_status"] == 403
+    assert event["operation"] == "login" and event["provider"] == "portal"

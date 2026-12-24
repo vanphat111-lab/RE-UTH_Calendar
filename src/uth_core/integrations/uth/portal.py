@@ -8,6 +8,7 @@ import httpx
 from uth_core.modules.sessions import Credentials, Provider, Session, SessionError
 
 ORIGIN = "https://portal-publicapp.ut.edu.vn"
+USER_AGENT = "okhttp/4.12.0"
 DEVICE_NAMESPACE = UUID("63df41e2-3003-4f4b-b464-43046afb672e")
 
 
@@ -32,6 +33,7 @@ def token_expiry(token: str) -> datetime:
 async def login(
     http: httpx.AsyncClient, user_id: int, credentials: Credentials, verification: str | None = None
 ) -> Session:
+    # Match the legacy Portal request independently of the host or Docker image.
     response = await http.post(
         "/api/v1/user/login",
         params={"g-recaptcha-response": verification} if verification else None,
@@ -39,10 +41,20 @@ async def login(
             "username": credentials.username,
             "password": credentials.password,
             "deviceId": str(
-                uuid5(DEVICE_NAMESPACE, f"{user_id}:{credentials.username.casefold()}")
+                uuid5(
+                    DEVICE_NAMESPACE,
+                    f"{credentials.external_id or user_id}:{credentials.username.casefold()}",
+                )
             ),
-            "deviceName": "uthCalendar",
+            "deviceModel": "2412DPC0AG",
+            "deviceName": "onyx",
+            "deviceVersion": "15",
+            "platform": "Android",
+            "versionApp": "2.0.26",
             "lang": "vi",
+            "lat": 0.0,
+            "long": 0.0,
+            "fcmToken": "",
         },
         headers={"Accept": "application/json"},
     )

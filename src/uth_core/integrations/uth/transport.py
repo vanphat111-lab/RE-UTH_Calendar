@@ -1,9 +1,12 @@
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from email.utils import parsedate_to_datetime
 from math import ceil
 from time import monotonic, time
 
 import httpx
+import structlog
 
 from uth_core.integrations.uth import moodle, portal
 from uth_core.modules.sessions import Credentials, Provider, RateLimited, Session, SessionError
@@ -47,6 +50,15 @@ class UthLogin:
         credentials: Credentials,
         verification: str | None = None,
     ) -> Session:
+        async with self.connection(provider) as http:
+            if provider == Provider.PORTAL:
+                return await portal.login(http, user_id, credentials, verification)
+            return await moodle.login(http, provider, credentials)
+
+    @asynccontextmanager
+    async def connection(
+        self, provider: Provider, *, reading: bool = False
+    ) -> AsyncIterator[httpx.AsyncClient]:
         origin = portal.ORIGIN if provider == Provider.PORTAL else moodle.ORIGINS[provider]
 
         async def guard(request: httpx.Request) -> None:
@@ -57,8 +69,29 @@ class UthLogin:
         async def check(response: httpx.Response) -> None:
             if response.status_code == 429:
                 raise portal.Throttled(response.headers.get("Retry-After"))
-            if response.status_code == 403 or response.headers.get("cf-mitigated") == "challenge":
+            challenge = response.headers.get("cf-mitigated", "").strip().lower() == "challenge"
+            if challenge or response.status_code == 403:
+                mime = response.headers.get("content-type", "").partition(";")[0].lower()
+                kind = "json" if "json" in mime else "html" if mime == "text/html" else "other"
+                structlog.get_logger().warning(
+                    "uth.access.denied",
+                    provider=provider.value,
+                    operation="read" if reading else "login",
+                    upstream_status=response.status_code,
+                    response_kind=kind,
+                    challenge=challenge,
+                )
+            if challenge:
                 raise SessionError("VERIFICATION_REQUIRED")
+            if reading and (
+                response.status_code == 401
+                or (provider != Provider.PORTAL and response.status_code == 403)
+            ):
+                raise RejectedSession("SESSION_REJECTED")
+            if response.status_code == 403:
+                raise SessionError("UTH_ACCESS_DENIED")
+            if response.status_code == 503 and provider != Provider.PORTAL and reading:
+                raise portal.Throttled(response.headers.get("Retry-After"))
             if response.status_code >= 500:
                 raise SessionError("UTH_UNAVAILABLE")
             if response.status_code == 401:
@@ -75,6 +108,9 @@ class UthLogin:
                 self.slots[provider],
                 httpx.AsyncClient(
                     base_url=origin,
+                    headers={"User-Agent": portal.USER_AGENT}
+                    if provider == Provider.PORTAL
+                    else None,
                     transport=BorrowedTransport(self.pool),
                     trust_env=False,
                     timeout=15,
@@ -83,9 +119,7 @@ class UthLogin:
                     event_hooks={"request": [guard], "response": [check]},
                 ) as http,
             ):
-                if provider == Provider.PORTAL:
-                    return await portal.login(http, user_id, credentials, verification)
-                return await moodle.login(http, provider, credentials)
+                yield http
         except portal.Throttled as exc:
             delay = retry_seconds(exc.args[0])
             self.resume[provider] = max(self.resume[provider], monotonic() + delay)
@@ -95,3 +129,7 @@ class UthLogin:
             raise SessionError("UTH_TIMEOUT") from None
         except httpx.HTTPError:
             raise SessionError("UTH_UNAVAILABLE") from None
+
+
+class RejectedSession(SessionError):
+    """An authenticated read lost its session. Login failures are separate."""
