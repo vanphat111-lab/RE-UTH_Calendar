@@ -27,3 +27,10 @@
 - Tạo nhánh tính năng từ dev mới nhất. Ví dụ `git switch -c 'feat(core-bootstrap)'` khi đang ở dev. Dùng dấu nháy khi gõ tên có ngoặc trong shell.
 - Commit theo dạng `feat(core-bootstrap): khởi tạo FastAPI lifespan`. Đồng bộ thay đổi từ dev vào nhánh khi cần. Đưa tính năng về dev qua pull request.
 - Phát hành bằng pull request từ dev sang main. Đồng bộ main về dev sau phát hành hoặc sửa lỗi trên main. Không merge nhánh tính năng trực tiếp vào main.
+
+## Phát triển cho Docker
+
+- Cấu hình qua biến môi trường. Giữ secret bên ngoài image. Cập nhật .env.example và compose.yaml khi thêm biến.
+- Core chạy một worker, filesystem chỉ đọc, ghi log JSON ra stdout. Dùng /tmp cho file tạm và PostgreSQL cho trạng thái cần phục hồi. Không dùng localhost để gọi service khác trong Compose.
+- Mở resource trong lifespan và đóng khi nhận SIGTERM. Migration chạy riêng trước Core. Cập nhật danh sách COPY và .dockerignore nếu thêm tài nguyên runtime.
+- Trước khi tích hợp, pull origin/dev vào feature. Chạy test cả ngoài container và smoke test Compose trên database riêng trong CI.

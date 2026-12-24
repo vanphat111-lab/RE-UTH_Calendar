@@ -2,7 +2,7 @@
 
 [Kế hoạch Backend Core](docs/operations/implementation-plan.md)
 
-Workspace Python 3.13 cho Core và Telegram. Hiện có khung package, hợp đồng API dự thảo, migration database trống và kiểm thử. Chưa có server hoặc bot chạy được.
+Workspace Python 3.13 cho Core và Telegram. Core có app factory, health check và migration. Các API nghiệp vụ đang phát triển.
 
 ## Khởi tạo
 
@@ -39,3 +39,21 @@ uv run --env-file .env alembic current
 ```
 
 Baseline chưa chuyển dữ liệu legacy. Không áp dụng lên database cũ. Xem [kế hoạch chuyển đổi](docs/operations/migration.md).
+
+## Chạy Core
+
+Dùng Docker Compose v2 trên database mới. Sao chép .env.example thành .env nếu chưa có và đặt POSTGRES_PASSWORD bằng kết quả `openssl rand -hex 32`. Compose tự dựng DATABASE_URL trỏ tới db nội bộ. DATABASE_URL trong .env dành cho chạy trực tiếp.
+
+```sh
+docker compose up --build --wait
+curl -f http://127.0.0.1:8080/readyz
+docker compose down
+```
+
+Compose chờ PostgreSQL, chạy migration một lần rồi khởi động Core. Volume pgdata giữ dữ liệu sau khi dừng. /healthz chỉ kiểm tra tiến trình, /readyz cần truy vấn được bảng users. Xem API tại http://127.0.0.1:8080/docs.
+
+Chạy ngoài Docker sau khi nâng schema trên DB dev bằng lệnh sau.
+
+```sh
+PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app --factory --port 8080 --no-access-log
+```

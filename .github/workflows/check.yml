@@ -16,3 +16,10 @@ jobs:
       - run: make setup
       - run: make check
       - run: make test-db
+      - name: Smoke test Docker Compose
+        run: |
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          trap 'docker compose down -v' EXIT
+          docker compose up --build --wait --wait-timeout 120
+          curl --fail http://127.0.0.1:8080/healthz
+          curl --fail http://127.0.0.1:8080/readyz
