@@ -6,7 +6,7 @@ Course và THNN có cùng quy trình với session cách ly, kết quả độc 
 
 ## Luồng xử lý
 
-GET gọi song song hai nguồn qua C04, kiểm tra lại phiên bản tài khoản sau khi nhận kết quả và cập nhật hạn đã biết trong PostgreSQL. PATCH chỉ thay đổi completed_deadlines theo users.id, nguồn và ID Moodle. Khóa user khi ghi để tránh xung đột với đổi tài khoản. Không giữ khóa DB trong lúc gọi trường.
+GET gọi Course trước, chờ 0,5 giây rồi gọi THNN như scanAllMoodleDeadlines của bản cũ. Core kiểm tra lại phiên bản tài khoản sau khi nhận kết quả và cập nhật hạn đã biết trong PostgreSQL. PATCH chỉ thay đổi completed_deadlines theo users.id, nguồn và ID Moodle. Khóa user khi ghi để tránh xung đột với đổi tài khoản. Không giữ khóa DB trong lúc gọi trường.
 
 Core lưu tối đa 8192 hạn vừa quan sát trong RAM để tra khi PATCH. Nếu restart hoặc mục bị loại khỏi cache trước khi đánh dấu, Core dùng quy tắc chưa biết hạn. Lần GET thấy lại mục đó sẽ bổ sung hạn. Dấu hoàn thành đã lưu và hạn dọn của nó tồn tại qua restart.
 

@@ -118,6 +118,8 @@ Sau khi liên kết tài khoản, dùng cùng Bearer và X-End-User-Id để [đ
 
 Không cần biến môi trường hay migration mới. Chạy `make test-db` để kiểm tra login Moodle giả lập, đọc lịch qua năm mới, gia hạn, đánh dấu và dọn trên PostgreSQL tạm.
 
+Course và THNN dùng curl_cffi để gửi HTTP. Xem [kết nối Moodle](docs/components/uth.md) để kiểm tra session và thời gian chờ xác minh. Khi nâng cấp bản local cần build lại image để cài thư viện mới.
+
 ## Xem log giao tiếp với trường
 
 Mặc định Core ghi JSON ở mức INFO. Để xem các lần gọi trường, đăng nhập, session và dự báo, chạy lệnh sau trong một terminal rồi gọi API ở terminal khác.
@@ -136,7 +138,8 @@ docker compose logs --no-log-prefix core |
 
 | Sự kiện | Cách đọc |
 |---|---|
-| `uth.request.completed`, `uth.request.failed` | Mỗi lần gửi HTTP, kể cả redirect. `duration_ms` tính tới khi nhận header hoặc gặp lỗi. `upstream_status` là mã HTTP khi đã nhận phản hồi. HTTP thành công vẫn có thể gặp lỗi khi đọc dữ liệu. |
+| `uth.request.completed`, `uth.request.failed` | Mỗi lần gửi HTTP, kể cả redirect. `transport` cho biết thư viện mạng. `duration_ms` của HTTPX tính tới lúc nhận header, curl_cffi tính tới lúc nhận xong body hoặc gặp lỗi. `upstream_status` là mã HTTP khi đã nhận phản hồi. HTTP thành công vẫn có thể gặp lỗi khi đọc dữ liệu. |
+| `uth.request.skipped` | Core đang chờ xác minh Moodle, chưa gửi request. `retry_after` tính bằng giây. |
 | `uth.access.denied` | Trường trả 403 hoặc challenge. |
 | `uth.login.completed`, `uth.login.failed` | Kết quả xác thực sau khi xử lý phản hồi. |
 | `uth.session.hit` | `source=database` khi lấy phiên Portal từ PostgreSQL, `source=memory` khi dùng lại phiên trong RAM. |
