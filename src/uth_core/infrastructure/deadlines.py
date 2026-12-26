@@ -57,7 +57,7 @@ class PostgresCompletions:
             )
             return {(r.source, r.external_id) for r in rows}
 
-    async def mark(self, uid: int, key: Key, completed: bool, due: datetime | None) -> None:
+    async def mark(self, uid: int, key: Key, completed: bool) -> None:
         async with self.engine.begin() as conn:
             await _linked(conn, uid)
             params = {"uid": uid, "source": key[0], "id": key[1]}
@@ -72,13 +72,11 @@ class PostgresCompletions:
                 return
             await conn.execute(
                 text("""
-                INSERT INTO completed_deadlines(user_id,source,external_id,due_at,expires_at)
-                VALUES (:uid,:source,:id,:due,
-                    CASE WHEN CAST(:due AS timestamptz) IS NULL THEN now()+interval '2160 hours'
-                    ELSE greatest(:due,now())+interval '168 hours' END)
+                INSERT INTO completed_deadlines(user_id,source,external_id,expires_at)
+                VALUES (:uid,:source,:id,now()+interval '2160 hours')
                 ON CONFLICT (user_id,source,external_id) DO NOTHING
             """),
-                {**params, "due": due},
+                params,
             )
 
     async def cleanup(self, now: datetime) -> int:

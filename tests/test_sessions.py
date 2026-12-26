@@ -197,3 +197,24 @@ async def test_restart_and_account_race(monkeypatch: pytest.MonkeyPatch) -> None
             await conn.execute(text("DELETE FROM users WHERE id=:uid"), {"uid": uid})
         with pytest.raises(SessionError, match="ACCOUNT_NOT_LINKED"):
             await restored.get(uid, Provider.PORTAL)
+
+
+@pytest.mark.asyncio
+async def test_moodle_hit_uses_existing_revision_without_credentials() -> None:
+    class Counted(Store):
+        loads = 0
+
+        async def load(self, user_id: int, provider: Provider) -> Account:
+            self.loads += 1
+            return await super().load(user_id, provider)
+
+    store = Counted()
+    login = Login()
+    sessions = Sessions(store, login)
+    first = await sessions.get(1, Provider.COURSE, revision=store.revision)
+    assert await sessions.get(1, Provider.COURSE, revision=store.revision) == first
+    assert store.loads == login.count == 1
+    store.revision += timedelta(seconds=1)
+    assert await sessions.get(1, Provider.COURSE, revision=store.revision) != first
+    assert store.loads == login.count == 2
+    await sessions.close()

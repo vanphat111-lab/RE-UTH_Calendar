@@ -12,6 +12,7 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "structlog>=26.1.0",
     "cryptography>=51.0.1",
+    "curl-cffi==0.15.0",
 ]
 
 [dependency-groups]

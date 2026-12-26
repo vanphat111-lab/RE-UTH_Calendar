@@ -41,7 +41,7 @@ class Fake:
     async def observe(self, uid, revision, due):
         return set()
 
-    async def deadlines(self, uid, provider, start, days):
+    async def deadlines(self, uid, provider, start, days, *, revision):
         assert start.tzinfo == SCHOOL_TZ and days == 7
         if provider == self.failed:
             raise SessionError("UTH_TIMEOUT")
@@ -137,7 +137,9 @@ async def test_deadlines_http_and_expiry(monkeypatch: pytest.MonkeyPatch) -> Non
             headers={**HEADERS, "X-End-User-Id": external},
         ) as http,
     ):
-        app.state.accounts.login.pool = httpx.MockTransport(handler)
+        mock = httpx.MockTransport(handler)
+        app.state.accounts.login.pool = mock
+        app.state.accounts.login.moodle_pools = {Provider.COURSE: mock, Provider.THNN: mock}
         service = app.state.deadlines
         path = PATH + "?start_date=2090-12-30"
         assert (await http.get(path)).json()["code"] == "ACCOUNT_NOT_LINKED"
@@ -180,9 +182,11 @@ async def test_deadlines_http_and_expiry(monkeypatch: pytest.MonkeyPatch) -> Non
             "completed": True
         }
         (first,) = await stored()
-        assert first.due_at == stamp and first.expires_at == stamp + timedelta(days=7)
+        assert first.due_at is None and first.expires_at == first.completed_at + timedelta(days=90)
         assert (await http.patch(MARK, json={"completed": True})).status_code == 200
         assert (await stored())[0].completed_at == first.completed_at and len(calls) == before
+        await service.read(uid, START, 7)
+        assert (await stored())[0].expires_at == stamp + timedelta(days=7)
         stamp += timedelta(days=3)
         data = (await http.get(path)).json()["data"]
         assert data["course"]["items"][0]["completed"]
@@ -201,6 +205,7 @@ async def test_deadlines_http_and_expiry(monkeypatch: pytest.MonkeyPatch) -> Non
         assert unknown.due_at is None
         assert unknown.expires_at == unknown.completed_at + timedelta(days=90)
         await service.mark(uid, ("course", "42"), True)
+        await service.read(uid, START, 7)
         await service.cleanup(unknown.expires_at - timedelta(seconds=1))
         assert len(await stored()) == 2
         await service.cleanup(unknown.expires_at)

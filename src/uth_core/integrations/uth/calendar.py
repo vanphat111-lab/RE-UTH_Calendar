@@ -1,41 +1,25 @@
 """Read UTH calendars. Keep upstream records intact for rendering and Caldera."""
 
+import asyncio
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, time, timedelta
 from enum import StrEnum
-from typing import Any
 
 import httpx
 import structlog
 
+from uth_core.integrations.uth import moodle
 from uth_core.integrations.uth.portal import Throttled
-from uth_core.integrations.uth.transport import RejectedSession, UthLogin
+from uth_core.integrations.uth.responses import Record, RejectedSession, Rows, read_json, rows_from
+from uth_core.integrations.uth.transport import UthLogin
 from uth_core.modules.sessions import Provider, Session, SessionError, Sessions
-
-type Record = dict[str, Any]
-type Rows = list[Record]
 
 
 class Scope(StrEnum):
     DAY = "ngay"
     WEEK = "tuan"
     MONTH = "thang"
-
-
-def _json(response: httpx.Response) -> Any:
-    if response.status_code != 200:
-        raise SessionError("UTH_HTTP_ERROR")
-    try:
-        return response.json()
-    except ValueError:
-        raise SessionError("UTH_INVALID_JSON") from None
-
-
-def _rows(value: Any) -> Rows:
-    if not isinstance(value, list) or not all(isinstance(row, dict) for row in value):
-        raise SessionError("UTH_INVALID_DATA")
-    return value
 
 
 def _key(row: Record) -> tuple[str, int, int] | None:
@@ -52,27 +36,27 @@ def _start(row: Record) -> str | None:
         return None
 
 
-def monthly_payload(months: list[date]) -> Rows:
-    return [
-        {
-            "index": idx,
-            "methodname": "core_calendar_get_calendar_monthly_view",
-            "args": {
-                "year": str(month.year),
-                "month": str(month.month),
-                "courseid": 1,
-                "day": 1,
-                "view": "month",
-            },
-        }
-        for idx, month in enumerate(months)
-    ]
+type MonthKey = tuple[int, datetime, Provider, tuple[date, ...]]
 
 
 class UthCalendar:
     def __init__(self, sessions: Sessions, transport: UthLogin) -> None:
         self.sessions = sessions
         self.transport = transport
+        self._pending: dict[MonthKey, asyncio.Task[Rows]] = {}
+
+    async def close(self) -> None:
+        tasks = list(self._pending.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self._pending.clear()
+
+    def _finish(self, key: MonthKey, task: asyncio.Task[Rows]) -> None:
+        if self._pending.get(key) is task:
+            del self._pending[key]
+        if not task.cancelled():
+            task.exception()
 
     async def _read(
         self,
@@ -80,8 +64,10 @@ class UthCalendar:
         provider: Provider,
         operation: str,
         fetch: Callable[[httpx.AsyncClient, Session], Awaitable[Rows]],
+        *,
+        revision: datetime | None = None,
     ) -> Rows:
-        session = await self.sessions.get(user_id, provider)
+        session = await self.sessions.get(user_id, provider, revision=revision)
         for attempt in range(2):
             try:
                 async with self.transport.connection(provider, operation=operation) as http:
@@ -109,7 +95,7 @@ class UthCalendar:
                 params={"date": target.isoformat()},
                 headers={"Accept": "application/json", "Authorization": f"Bearer {session.token}"},
             )
-            data = _json(response)
+            data = read_json(response)
             if isinstance(data, dict) and data.get("status") == 429:
                 raise Throttled(response.headers.get("Retry-After"))
             if (
@@ -118,7 +104,7 @@ class UthCalendar:
                 or data.get("status") not in (None, 200)
             ):
                 raise SessionError("INVALID_PORTAL_RESPONSE")
-            return _rows(data.get("body"))
+            return rows_from(data.get("body"))
 
         return await self._read(user_id, Provider.PORTAL, f"schedule.{scope.name.lower()}", fetch)
 
@@ -149,66 +135,48 @@ class UthCalendar:
                     row["tuGio"] = starts.pop()
         return rows
 
-    async def months(self, user_id: int, provider: Provider, months: list[date]) -> Rows:
+    async def months(
+        self,
+        user_id: int,
+        provider: Provider,
+        months: list[date],
+        *,
+        revision: datetime | None = None,
+    ) -> Rows:
         if provider not in (Provider.COURSE, Provider.THNN) or not months:
             raise ValueError("Moodle provider and at least one month required")
-        payload = monthly_payload(months)
+        payload = moodle.monthly_payload(months)
 
         async def fetch(http: httpx.AsyncClient, session: Session) -> Rows:
-            http.cookies.update(dict(session.cookies))
-            response = await http.post(
-                "/lib/ajax/service.php",
-                params={"sesskey": session.token},
-                headers={"Connection": "close", "Accept": "application/json, text/plain, */*"},
-                json=payload,
-            )
-            if response.url.path == "/login/index.php":
-                raise RejectedSession("SESSION_REJECTED")
-            rows = _rows(_json(response))
-            for item in rows:
-                error = item.get("exception")
-                if (
-                    item.get("error")
-                    and isinstance(error, dict)
-                    and error.get("errorcode")
-                    in ("invalidsesskey", "requireloginerror", "notloggedin")
-                ):
-                    raise RejectedSession("SESSION_REJECTED")
-            if len(rows) != len(payload):
-                raise SessionError("INCOMPLETE_MOODLE_RESPONSE")
-            return rows
+            return await moodle.request_calendar(http, session, payload)
 
-        return await self._read(user_id, provider, "calendar.months", fetch)
+        return await self._read(user_id, provider, "calendar.months", fetch, revision=revision)
 
     async def deadlines(
-        self, user_id: int, provider: Provider, start: datetime, days: int = 7
+        self,
+        user_id: int,
+        provider: Provider,
+        start: datetime,
+        days: int = 7,
+        *,
+        revision: datetime | None = None,
     ) -> Rows:
-        if start.utcoffset() is None or days <= 0:
-            raise ValueError("Timezone-aware start and positive days required")
-        end = start + timedelta(days=days)
-        month = start.date().replace(day=1)
-        months = []
-        while month <= end.date():
-            months.append(month)
-            if (month.year, month.month) == (end.year, end.month):
-                break
-            month = (month + timedelta(days=32)).replace(day=1)
-        data = await self.months(user_id, provider, months)
-        events: dict[int | str, Record] = {}
-        for item in data:
-            if item.get("error") or not isinstance(item.get("data"), dict):
-                raise SessionError("INVALID_MOODLE_RESPONSE")
-            for week in _rows(item["data"].get("weeks")):
-                for day in _rows(week.get("days")):
-                    for event in _rows(day.get("events")):
-                        stamp = event.get("timesort")
-                        ident = event.get("id")
-                        if (
-                            type(stamp) is not int
-                            or not isinstance(ident, (str, int))
-                            or isinstance(ident, bool)
-                        ):
-                            raise SessionError("INVALID_MOODLE_EVENT")
-                        if int(start.timestamp()) <= stamp <= int(end.timestamp()):
-                            events.setdefault(ident, event)
-        return sorted(events.values(), key=lambda event: event["timesort"])
+        months, first, last = moodle.prepare_window(start, days)
+        if revision is None:
+            data = await self.months(user_id, provider, months)
+        else:
+            # The upstream payload is monthly. Each caller filters its own exact window.
+            key = (user_id, revision, provider, tuple(months))
+            task = self._pending.get(key)
+            if task is None or task.done():
+                task = asyncio.create_task(
+                    self.months(user_id, provider, months, revision=revision)
+                )
+                self._pending[key] = task
+                task.add_done_callback(lambda done: self._finish(key, done))
+            else:
+                structlog.get_logger().info(
+                    "uth.request.join", provider=provider.value, operation="calendar.months"
+                )
+            data = await asyncio.shield(task)
+        return moodle.deadline_events(data, first, last)
