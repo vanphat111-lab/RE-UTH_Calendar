@@ -60,7 +60,7 @@ PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app 
 
 ## Backend Core
 
-App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Đã triển khai GET và PUT /v1/account trong số 34 operation của schemas/openapi.yaml.
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 5/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần và trạng thái hệ thống.
 
 CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
 
@@ -105,3 +105,9 @@ Không thay khóa khi khởi động lại. Thiếu khóa thì app.state.session
 [GET và PUT /v1/account](docs/api/account.md) dùng Bearer của client và X-End-User-Id. GET chỉ đọc trạng thái liên kết sau khi kiểm tra hạn mức. PUT xác thực qua Portal thật, cần ENCRYPTION_KEY. Khi thử, hãy dùng một ID local riêng. Đổi MSSV sẽ thay toàn bộ dữ liệu cá nhân của ID đó.
 
 Chạy `make test-db` để kiểm tra đăng ký, cập nhật, thay tài khoản, xung đột và rollback trên PostgreSQL tạm với Portal giả lập.
+
+## C06 · Lịch học và trạng thái hệ thống
+
+Sau khi liên kết tài khoản, dùng cùng Bearer và X-End-User-Id để [đọc lịch](docs/api/schedules.md) qua `GET /v1/schedules/day?date=2027-01-01` hoặc `GET /v1/schedules/week?date=2027-01-01`. Có thể đặt `WEATHER_API_KEY` trong .env để bật dự báo cho lịch ngày.
+
+[GET /v1/system/status](docs/api/system.md) kiểm tra riêng Portal, Course, THNN và PostgreSQL. Client cần gửi cả hai header trên và có thể kiểm tra trước khi liên kết tài khoản.

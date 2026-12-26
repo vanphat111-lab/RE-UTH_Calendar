@@ -873,13 +873,13 @@ paths:
                     type: object
                     properties:
                       portal:
-                        type: object
+                        $ref: '#/components/schemas/SourceStatus'
                       course:
-                        type: object
+                        $ref: '#/components/schemas/SourceStatus'
                       thnn:
-                        type: object
+                        $ref: '#/components/schemas/SourceStatus'
                       database:
-                        type: object
+                        $ref: '#/components/schemas/SourceStatus'
                     required:
                     - portal
                     - course
@@ -1401,6 +1401,29 @@ components:
       - date
       - classes
       additionalProperties: false
+    SourceStatus:
+      type: object
+      required: [status, latency_ms]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [AVAILABLE, UNAVAILABLE]
+        latency_ms:
+          type: integer
+          minimum: 0
+    Weather:
+      type: object
+      required: [temperature, description, icon]
+      additionalProperties: false
+      properties:
+        temperature:
+          type: number
+          description: Nhiệt độ theo độ C
+        description:
+          type: string
+        icon:
+          type: string
     Class:
       type: object
       required:
@@ -1440,7 +1463,7 @@ components:
           - type: 'null'
         weather:
           anyOf:
-          - type: object
+          - $ref: '#/components/schemas/Weather'
           - type: 'null'
     Deadline:
       type: object

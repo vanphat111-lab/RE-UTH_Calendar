@@ -4,7 +4,7 @@
 
 **Mục tiêu hiện tại** là hoàn thành Core độc lập với mọi frontend. Core chạy một process cùng PostgreSQL, phục vụ REST, SSE và ACK. Dùng client HTTP trong tests để gọi API, đọc stream và gửi kết quả giả lập. Không cần bot token, polling, renderer, callback hay mã trong src/uth_telegram. Lập kế hoạch frontend riêng sau khi Core đạt mốc 5.
 
-Đã triển khai C01–C05. Các API nghiệp vụ từ C06 trở đi vẫn đang chờ. Mỗi dòng tương ứng một nhánh từ dev, merge về dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
+Đã triển khai C01–C06. Các API nghiệp vụ từ C07 trở đi vẫn đang chờ. Mỗi dòng tương ứng một nhánh từ dev, merge về dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
 
 ## 1. Khởi động Core và định danh
 
@@ -14,7 +14,7 @@
 | C02 | feat(core-api) | C01 | api/v1, trace_id, Problem Details, Bearer → client_id, X-End-User-Id và quyền admin. Phân biệt 401, 403, 422. Không buộc SSE và ACK có header user |
 | C03 | feat(core-users) | C02 | modules/users, modules/spam và repository. Test tạo đồng thời, cách ly client, ban trước đăng ký, hết ban. Đối chiếu ngưỡng spam ở [commit gốc](sources.md) |
 
-**C01–C05 đã có test. Tiếp theo là C06.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 34 operation. Không thêm SDK provider ở bước này.
+**C01–C06 đã có test. Tiếp theo là C07.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 34 operation. Không thêm SDK provider ở bước này.
 
 ## 2. Liên kết tài khoản và tra cứu
 

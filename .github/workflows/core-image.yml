@@ -47,6 +47,8 @@ jobs:
           curl --fail --silent --show-error -H 'Authorization: Bearer ci-ephemeral-client' \
             -H 'X-End-User-Id: smoke' http://127.0.0.1:8080/v1/account |
             jq -e '.data == {"registered":false,"updated_at":null}'
+          curl --fail --silent --show-error http://127.0.0.1:8080/openapi.json |
+            jq -e '.paths | .["/v1/schedules/day"].get and .["/v1/schedules/week"].get and .["/v1/system/status"].get'
       - name: Login to GHCR
         if: inputs.publish && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: docker/login-action@v3

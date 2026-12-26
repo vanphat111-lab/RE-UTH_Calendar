@@ -2,7 +2,9 @@
 
 [← Mục lục](../README.md) · uthCalendar / REST, SSE và ACK
 
-Core kiểm tra Portal, Course, THNN và DB. Telegram tự đo độ trễ Bot API. Bỏ chỉ số Redis khi bỏ Redis. Giữ lỗi độc lập cho từng nguồn.
+Gửi Bearer của client và X-End-User-Id. Core kiểm tra song song bốn nguồn, giới hạn ba giây mỗi nguồn và dùng lại kết quả trong 15 giây trên từng tiến trình. Endpoint xác thực header độc lập với PostgreSQL để vẫn trả HTTP 200 kèm `database.status=UNAVAILABLE` khi DB mất kết nối.
+
+`AVAILABLE` cho biết nguồn phản hồi phép kiểm tra kết nối. Portal có thể trả 401 vì phép kiểm tra không gửi phiên người dùng. Course và THNN cần trả 200 tại trang đăng nhập. Nếu gặp challenge qua header `cf-mitigated`, lỗi kết nối hoặc hết thời gian, nguồn đó trả `UNAVAILABLE`. Đăng nhập và đọc dữ liệu tài khoản cần được kiểm tra riêng.
 
 | Method|Endpoint|Đầu vào|Đầu ra |
 |---|---|---|---|

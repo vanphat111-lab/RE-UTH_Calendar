@@ -2,7 +2,11 @@
 
 [← Mục lục](../README.md) · uthCalendar / REST, SSE và ACK
 
-Hôm nay, ngày mai và ngày chọn dùng chung lịch ngày. Tuần này và tuần sau dùng chung lịch tuần. days chứa các object date, classes. Giữ thứ tự buổi, fallback từ giờ sang tiết, trạng thái tạm ngưng và thời tiết nếu có. classes rỗng nghĩa là được nghỉ khi nguồn thành công.
+Gửi Bearer của client và X-End-User-Id đã liên kết tài khoản trường. Query `date` bắt buộc có dạng `YYYY-MM-DD`. Ngày không hợp lệ trả 422. Tài khoản chưa liên kết hoặc đổi trong lúc đọc trả 409.
+
+Tuần gồm đủ bảy ngày từ thứ Hai tới Chủ nhật, kể cả khi qua năm mới. Core giữ thứ tự lớp trong từng ngày. Nếu thiếu giờ, client hiển thị tiết học. Lớp tạm ngưng vẫn có trong danh sách với `suspended=true`. Chỉ coi `classes=[]` là ngày nghỉ khi HTTP 200. Lỗi Portal trả mã lỗi riêng.
+
+Lịch ngày ghép dự báo theo cơ sở và giờ bắt đầu. Core tải dự báo hai ngày khi cần, lưu theo cơ sở trong một giờ và thử lại sau 60 giây nếu không có dữ liệu. Thiếu `WEATHER_API_KEY`, thiếu dự báo hoặc đọc lịch tuần thì `weather=null`.
 
 | Method|Endpoint|Đầu vào|Đầu ra |
 |---|---|---|---|
