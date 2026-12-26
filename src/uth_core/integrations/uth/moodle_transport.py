@@ -22,9 +22,9 @@ CONFLICTING_REQUEST_HEADERS = {
 }
 
 STALE_RESPONSE_HEADERS = {
-    "content-encoding",
-    "content-length",
-    "transfer-encoding",
+    b"content-encoding",
+    b"content-length",
+    b"transfer-encoding",
 }
 
 
