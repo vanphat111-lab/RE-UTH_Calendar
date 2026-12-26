@@ -3,6 +3,7 @@ from math import isfinite
 from time import monotonic
 
 import httpx
+import structlog
 
 from uth_core.modules.schedule import Weather
 
@@ -39,19 +40,39 @@ class WeatherApi:
     async def hourly(self, campus: str) -> dict[str, Weather]:
         if not self.key or campus not in COORDINATES:
             return {}
+        log = structlog.get_logger().bind(campus=campus)
         async with self.locks[campus]:
             cached = self.cache.get(campus)
             if cached and cached[0] > monotonic():
+                log.info("weather.cache.hit")
                 return cached[1]
+            start = monotonic()
             try:
                 async with asyncio.timeout(3):
                     response = await self.http.get(
                         "https://api.weatherapi.com/v1/forecast.json",
                         params={"key": self.key, "q": COORDINATES[campus], "days": 2, "lang": "vi"},
                     )
+                    log = log.bind(upstream_status=response.status_code)
                     response.raise_for_status()
                     forecast = _parse(response)
-            except (TimeoutError, httpx.HTTPError, TypeError, ValueError, KeyError, OverflowError):
+            except (
+                TimeoutError,
+                httpx.HTTPError,
+                TypeError,
+                ValueError,
+                KeyError,
+                OverflowError,
+            ) as exc:
+                log.warning(
+                    "weather.request.failed",
+                    error_type=type(exc).__name__,
+                    duration_ms=round((monotonic() - start) * 1000),
+                )
                 forecast = {}
+            else:
+                log.info(
+                    "weather.request.completed", duration_ms=round((monotonic() - start) * 1000)
+                )
             self.cache[campus] = (monotonic() + (3600 if forecast else 60), forecast)
             return forecast

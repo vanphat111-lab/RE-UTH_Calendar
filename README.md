@@ -111,3 +111,32 @@ Chạy `make test-db` để kiểm tra đăng ký, cập nhật, thay tài kho�
 Sau khi liên kết tài khoản, dùng cùng Bearer và X-End-User-Id để [đọc lịch](docs/api/schedules.md) qua `GET /v1/schedules/day?date=2027-01-01` hoặc `GET /v1/schedules/week?date=2027-01-01`. Có thể đặt `WEATHER_API_KEY` trong .env để bật dự báo cho lịch ngày.
 
 [GET /v1/system/status](docs/api/system.md) kiểm tra riêng Portal, Course, THNN và PostgreSQL. Client cần gửi cả hai header trên và có thể kiểm tra trước khi liên kết tài khoản.
+
+## Xem log giao tiếp với trường
+
+Mặc định Core ghi JSON ở mức INFO. Để xem các lần gọi trường, đăng nhập, session và dự báo, chạy lệnh sau trong một terminal rồi gọi API ở terminal khác.
+
+```sh
+docker compose logs -f --no-log-prefix core |
+  jq -Rc 'fromjson? | select((.event // "") | test("^(uth|weather)\\."))'
+```
+
+Để xem cả request vào Core và các lần gọi ra ngoài, lấy `meta.trace_id` hoặc header `X-Trace-Id` từ phản hồi rồi thay giá trị bên dưới.
+
+```sh
+docker compose logs --no-log-prefix core |
+  jq -Rc --arg id 'TRACE_ID' 'fromjson? | select(.trace_id == $id)'
+```
+
+| Sự kiện | Cách đọc |
+|---|---|
+| `uth.request.completed`, `uth.request.failed` | Mỗi lần gửi HTTP, kể cả redirect. `duration_ms` tính tới khi nhận header hoặc gặp lỗi. `upstream_status` là mã HTTP khi đã nhận phản hồi. HTTP thành công vẫn có thể gặp lỗi khi đọc dữ liệu. |
+| `uth.access.denied` | Trường trả 403 hoặc challenge. |
+| `uth.login.completed`, `uth.login.failed` | Kết quả xác thực sau khi xử lý phản hồi. |
+| `uth.session.hit` | `source=database` khi lấy phiên Portal từ PostgreSQL, `source=memory` khi dùng lại phiên trong RAM. |
+| `uth.session.join`, `uth.session.miss` | Đang chờ tác vụ lấy phiên của request khác hoặc không có phiên hợp lệ. Tác vụ chung giữ trace của request khởi tạo. |
+| `uth.session.refresh`, `uth.session.revoked`, `uth.request.retry` | Bắt đầu làm mới, đã thu hồi phiên hoặc thử đọc lại sau khi phiên bị từ chối. |
+| `weather.request.completed`, `weather.request.failed`, `weather.cache.hit` | Tra dự báo theo cơ sở. Cache có thể chứa kết quả rỗng trong 60 giây. |
+| `http.completed` | Tổng thời gian Core xử lý. Với /healthz và /readyz, HTTP 200 chỉ xuất hiện khi đặt LOG_LEVEL=DEBUG. |
+
+Khi lấy lịch tuần, `schedule.week` có thể đi kèm `schedule.day` để bổ sung giờ thiếu. Riêng `operation=status`, Portal trả 401 vẫn xác nhận được kết nối vì phép kiểm tra không gửi phiên.

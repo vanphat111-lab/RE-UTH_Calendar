@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -48,7 +49,10 @@ def test_normalize() -> None:
 
 
 @pytest.mark.asyncio
-async def test_weather_cache_and_failures() -> None:
+async def test_weather_cache_and_failures(capsys: pytest.CaptureFixture[str]) -> None:
+    from uth_core.infrastructure.logging import configure
+
+    configure("INFO")
     calls = []
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -79,12 +83,18 @@ async def test_weather_cache_and_failures() -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         assert await WeatherApi(http, None).hourly("CS1") == {}
-        service = WeatherApi(http, "test")
+        service = WeatherApi(http, "private-weather-key")
         result = await asyncio.gather(*(service.hourly("CS1") for _ in range(5)))
         assert calls == ["10.8023,106.7147"]
         assert result[0]["2027-01-01 07:00"].icon == "☁️"
         assert await service.hourly("CS2") == {}
         assert await service.hourly("CS3") == {}
+    output = capsys.readouterr().out
+    assert "private-weather-key" not in output and "offline" not in output
+    events = [json.loads(line)["event"] for line in output.splitlines()]
+    assert events.count("weather.request.completed") == 1
+    assert events.count("weather.cache.hit") == 4
+    assert events.count("weather.request.failed") == 2
 
 
 class FakeUser:
@@ -141,7 +151,9 @@ async def test_schedule_errors(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.getenv("UTH_TEST_DB") != "1", reason="make test-db")
-async def test_account_to_schedule_across_restart(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_account_to_schedule_across_restart(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     setup(monkeypatch)
     monkeypatch.setenv("WEATHER_API_KEY", "test")
     headers = {**HEADERS, "X-End-User-Id": uuid4().hex}
@@ -213,7 +225,28 @@ async def test_account_to_schedule_across_restart(monkeypatch: pytest.MonkeyPatc
                 and second["start_period"] == 4
                 and second["weather"] is None
             )
+            output = capsys.readouterr().out
+            assert "fixture" not in output and "example" not in output
+            assert headers["X-End-User-Id"] not in output
+            events = [json.loads(line) for line in output.splitlines()]
+            assert sum(e["event"] == "uth.login.completed" for e in events) == int(not restart)
+            day_logs = [e for e in events if e["trace_id"] == response.headers["x-trace-id"]]
+            assert [e["event"] for e in day_logs] == [
+                "uth.session.hit",
+                "uth.request.completed",
+                "weather.request.completed",
+                "http.completed",
+            ]
+            assert day_logs[0]["source"] == "database"
+            assert day_logs[1]["operation"] == "schedule.day"
+            assert day_logs[1]["duration_ms"] >= 0 and day_logs[1]["upstream_status"] == 200
             week = (await http.get(WEEK)).json()["data"]
+            logs = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+            assert [e["operation"] for e in logs if "operation" in e] == [
+                "schedule.week",
+                "schedule.day",
+            ]
+            assert [e["source"] for e in logs if "source" in e] == ["memory", "memory"]
             assert week["start_date"] == "2026-12-28" and week["end_date"] == "2027-01-03"
             assert len(week["days"]) == 7 and week["days"][0]["classes"] == []
             assert week["days"][4]["classes"][0]["start_time"] == "07:45"
