@@ -186,6 +186,15 @@ class Sessions:
             self._cache.pop(key, None)
             await self.store.revoke(user_id, provider)
 
+    async def evict_user(self, user_id: int) -> None:
+        """Discard stale in-memory work without deleting the newly verified DB session."""
+        for provider in Provider:
+            key = (user_id, provider)
+            async with self._lock(key):
+                self._blocked.pop(key, None)
+                self._pending.pop(key, None)
+                self._cache.pop(key, None)
+
     async def clear_user(self, user_id: int) -> None:
         for provider in Provider:
             await self.revoke(user_id, provider)
