@@ -86,12 +86,22 @@ class Sessions:
     def _lock(self, key: Key) -> asyncio.Lock:
         return self._locks[hash(key) % len(self._locks)]
 
-    async def get(self, user_id: int, provider: Provider) -> Session:
+    async def get(
+        self, user_id: int, provider: Provider, *, revision: datetime | None = None
+    ) -> Session:
         key = (user_id, provider)
         if self._closed:
             raise SessionError("SESSIONS_CLOSED")
         task = self._pending.get(key)
         if task is None:
+            # Only Moodle sessions live entirely in RAM. The caller has just read
+            # this revision and must check it again before returning the results.
+            if revision is not None and provider != Provider.PORTAL:
+                cached = self._cache.get(key)
+                if cached and cached[0] == revision and cached[1].valid():
+                    self._cache.move_to_end(key)
+                    log.info("uth.session.hit", provider=provider.value, source="memory")
+                    return cached[1]
             if len(self._running) >= self.capacity:
                 raise SessionError("UTH_BUSY")
             task = asyncio.create_task(self._resolve(key))
