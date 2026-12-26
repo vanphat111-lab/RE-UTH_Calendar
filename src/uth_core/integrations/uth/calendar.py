@@ -190,6 +190,8 @@ class UthCalendar:
         months = []
         while month <= end.date():
             months.append(month)
+            if (month.year, month.month) == (end.year, end.month):
+                break
             month = (month + timedelta(days=32)).replace(day=1)
         data = await self.months(user_id, provider, months)
         events: dict[int | str, Record] = {}
