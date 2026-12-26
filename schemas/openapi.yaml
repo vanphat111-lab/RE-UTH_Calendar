@@ -41,7 +41,8 @@ paths:
       tags:
       - account
       operationId: put_account
-      summary: username, password
+      summary: Xác thực và lưu tài khoản trường
+      description: Đổi MSSV thay user và xóa dữ liệu cá nhân cũ. Trả 409 nếu còn liên kết Calendar hoặc có cập nhật đồng thời.
       parameters:
       - $ref: '#/components/parameters/EndUser'
       responses:
@@ -77,8 +78,11 @@ paths:
               properties:
                 username:
                   type: string
+                  minLength: 1
+                  pattern: '^\S+$'
                 password:
                   type: string
+                  minLength: 1
                   writeOnly: true
               required:
               - username

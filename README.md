@@ -58,9 +58,9 @@ Chạy ngoài Docker sau khi nâng schema trên DB dev bằng lệnh sau.
 PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app --factory --port 8080 --no-access-log
 ```
 
-## Phạm vi giai đoạn 1
+## Backend Core
 
-App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Các dependency xác thực, quyền và chống spam đã kiểm thử bằng route chỉ có trong test. 34 operation trong schemas/openapi.yaml là mục tiêu các giai đoạn sau.
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Đã triển khai GET và PUT /v1/account trong số 34 operation của schemas/openapi.yaml.
 
 CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
 
@@ -99,3 +99,9 @@ uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_
 ```
 
 Không thay khóa khi khởi động lại. Thiếu khóa thì app.state.sessions là None, health và các chức năng Core độc lập vẫn chạy. Khóa sai định dạng làm startup thất bại. Xem [phiên UTH](docs/components/sessions.md) và [adapter](docs/components/uth.md). C04 chỉ cung cấp dịch vụ nội bộ. API liên kết tài khoản thuộc C05.
+
+## C05 · Tài khoản trường
+
+[GET và PUT /v1/account](docs/api/account.md) dùng Bearer của client và X-End-User-Id. GET chỉ đọc trạng thái liên kết sau khi kiểm tra hạn mức. PUT xác thực qua Portal thật, cần ENCRYPTION_KEY. Khi thử, hãy dùng một ID local riêng. Đổi MSSV sẽ thay toàn bộ dữ liệu cá nhân của ID đó.
+
+Chạy `make test-db` để kiểm tra đăng ký, cập nhật, thay tài khoản, xung đột và rollback trên PostgreSQL tạm với Portal giả lập.
