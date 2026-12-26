@@ -1,12 +1,15 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
 
 import httpx
 from fastapi import FastAPI
 
 from uth_core.api import health, protocol
-from uth_core.api.v1 import account
+from uth_core.api.v1 import account, schedules, system
 from uth_core.application.accounts import Accounts
+from uth_core.application.schedules import Schedules
+from uth_core.application.status import Status
 from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
 from uth_core.infrastructure.accounts import PostgresAccounts
@@ -14,8 +17,10 @@ from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
 from uth_core.integrations.uth.calendar import UthCalendar
 from uth_core.integrations.uth.portal import token_expiry
+from uth_core.integrations.uth.status import reachable
 from uth_core.integrations.uth.transport import UthLogin
-from uth_core.modules.sessions import Sessions
+from uth_core.integrations.weather import WeatherApi
+from uth_core.modules.sessions import Provider, Sessions
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -48,6 +53,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     app.state.sessions = sessions
                     app.state.uth_calendar = UthCalendar(sessions, transport)
                 app.state.accounts = Accounts(PostgresAccounts(engine, cipher), transport, sessions)
+                weather = WeatherApi(
+                    http,
+                    config.weather_api_key.get_secret_value() if config.weather_api_key else None,
+                )
+                app.state.schedules = Schedules(app.state.accounts, app.state.uth_calendar, weather)
+                app.state.status = Status(
+                    portal=partial(reachable, pool, Provider.PORTAL),
+                    course=partial(reachable, pool, Provider.COURSE),
+                    thnn=partial(reachable, pool, Provider.THNN),
+                    database=partial(database.ready, engine, config.ready_timeout),
+                )
                 try:
                     yield
                 finally:
@@ -61,4 +77,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     protocol.install(app)
     app.include_router(health.router)
     app.include_router(account.router)
+    app.include_router(schedules.router)
+    app.include_router(system.router)
     return app

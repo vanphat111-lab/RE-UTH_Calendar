@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
-from uth_core.api.protocol import problem
 from uth_core.api.v1.dependencies import active_user, identity
+from uth_core.api.v1.errors import session_problem
 from uth_core.application.accounts import Accounts
-from uth_core.modules.sessions import Credentials, RateLimited, SessionError
+from uth_core.modules.sessions import Credentials, SessionError
 from uth_core.modules.users import Identity
 
 
@@ -43,36 +43,13 @@ def _response(request: Request, updated: datetime | None) -> AccountResponse:
     )
 
 
-def _error(request: Request, exc: SessionError) -> JSONResponse:
-    if isinstance(exc, RateLimited):
-        return problem(request, 429, {"Retry-After": str(exc.retry_after)}, code="UTH_RATE_LIMITED")
-    status = {
-        "ACCOUNT_CHANGED": 409,
-        "CALENDAR_LINKED": 409,
-        "INVALID_CREDENTIALS": 422,
-        "OTP_REQUIRED": 422,
-        "VERIFICATION_REQUIRED": 422,
-        "UTH_ACCESS_DENIED": 502,
-        "INVALID_PORTAL_TOKEN": 502,
-        "INVALID_PORTAL_RESPONSE": 502,
-        "UTH_TIMEOUT": 504,
-        "UTH_NOT_CONFIGURED": 503,
-        "UTH_UNAVAILABLE": 503,
-        "UTH_DECRYPT_FAILED": 500,
-    }
-    code = str(exc)
-    return problem(
-        request, status.get(code, 502), code=code if code in status else "UTH_HTTP_ERROR"
-    )
-
-
 @router.get("/account", operation_id="get_account", response_model=AccountResponse)
 async def get_account(request: Request, user_id: UserId) -> AccountResponse | JSONResponse:
     accounts: Accounts = request.app.state.accounts
     try:
         return _response(request, await accounts.status(user_id))
     except SessionError as exc:
-        return _error(request, exc)
+        return session_problem(request, exc)
 
 
 @router.put("/account", operation_id="put_account", response_model=AccountResponse)
@@ -88,4 +65,4 @@ async def put_account(
     try:
         return _response(request, await accounts.link(user_id, credentials))
     except SessionError as exc:
-        return _error(request, exc)
+        return session_problem(request, exc)
