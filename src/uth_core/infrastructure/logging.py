@@ -14,6 +14,8 @@ def safe_fields(logger: Any, method: str, fields: structlog.typing.EventDict) ->
         "error_type",
         "method",
         "route",
+        "source",
+        "campus",
         "provider",
         "operation",
         "upstream_status",

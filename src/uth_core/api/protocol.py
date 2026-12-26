@@ -72,11 +72,14 @@ class TraceMiddleware:
                     raise
                 await problem(request, 500)(scope, receive, emit)
             finally:
-                log.info(
+                route = getattr(scope.get("route"), "path", None)
+                quiet = status == 200 and route in ("/healthz", "/readyz")
+                write = log.debug if quiet else log.info
+                write(
                     "http.completed",
                     status=status,
                     method=request.method,
-                    route=getattr(scope.get("route"), "path", None),
+                    route=route,
                     duration_ms=round((monotonic() - start) * 1000),
                 )
 
