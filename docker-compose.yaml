@@ -6,6 +6,7 @@ x-core: &core
     CLIENT_TOKENS:
     ADMIN_IDS:
     ENCRYPTION_KEY:
+    WEATHER_API_KEY:
     UTH_CONCURRENCY: ${UTH_CONCURRENCY:-3}
     UTH_CACHE_SIZE: ${UTH_CACHE_SIZE:-1024}
   read_only: true

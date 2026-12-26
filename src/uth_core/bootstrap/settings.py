@@ -9,6 +9,7 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    weather_api_key: SecretStr | None = None
     encryption_key: SecretStr | None = None
     uth_concurrency: int = Field(default=3, ge=1, le=32)
     uth_cache_size: int = Field(default=1024, ge=1)
