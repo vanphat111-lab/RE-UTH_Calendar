@@ -19,6 +19,7 @@ from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
 from uth_core.integrations.uth.calendar import UthCalendar
 from uth_core.integrations.uth.moodle import ORIGINS
+from uth_core.integrations.uth.moodle_transport import MoodleTransport
 from uth_core.integrations.uth.portal import token_expiry
 from uth_core.integrations.uth.status import reachable
 from uth_core.integrations.uth.transport import UthLogin
@@ -39,12 +40,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with (
                 httpx.AsyncClient(timeout=10, trust_env=False) as http,
                 httpx.AsyncHTTPTransport(retries=0, trust_env=False) as pool,
+                MoodleTransport(config.uth_concurrency) as course,
+                MoodleTransport(config.uth_concurrency) as thnn,
             ):
                 app.state.http = http
                 app.state.sessions = None
                 app.state.uth_calendar = None
                 cipher = None
-                transport = UthLogin(pool, config.uth_concurrency)
+                transport = UthLogin(
+                    pool,
+                    config.uth_concurrency,
+                    moodle_pools={Provider.COURSE: course, Provider.THNN: thnn},
+                )
                 sessions = None
                 if config.encryption_key:
                     cipher = Cipher(config.encryption_key.get_secret_value())
@@ -66,8 +73,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.schedules = Schedules(app.state.accounts, app.state.uth_calendar, weather)
                 app.state.status = Status(
                     portal=partial(reachable, pool, Provider.PORTAL),
-                    course=partial(reachable, pool, Provider.COURSE),
-                    thnn=partial(reachable, pool, Provider.THNN),
+                    course=partial(reachable, course, Provider.COURSE),
+                    thnn=partial(reachable, thnn, Provider.THNN),
                     database=partial(database.ready, engine, config.ready_timeout),
                 )
                 try:

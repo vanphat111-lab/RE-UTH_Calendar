@@ -137,7 +137,9 @@ async def test_deadlines_http_and_expiry(monkeypatch: pytest.MonkeyPatch) -> Non
             headers={**HEADERS, "X-End-User-Id": external},
         ) as http,
     ):
-        app.state.accounts.login.pool = httpx.MockTransport(handler)
+        mock = httpx.MockTransport(handler)
+        app.state.accounts.login.pool = mock
+        app.state.accounts.login.moodle_pools = {Provider.COURSE: mock, Provider.THNN: mock}
         service = app.state.deadlines
         path = PATH + "?start_date=2090-12-30"
         assert (await http.get(path)).json()["code"] == "ACCOUNT_NOT_LINKED"

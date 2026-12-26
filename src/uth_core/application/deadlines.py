@@ -83,9 +83,10 @@ class Deadlines:
         revision = await self.accounts.status(uid)
         if revision is None:
             raise SessionError("ACCOUNT_NOT_LINKED")
-        course, thnn = await asyncio.gather(
-            self._fetch(uid, "course", start, days), self._fetch(uid, "thnn", start, days)
-        )
+        # Match scanAllMoodleDeadlines pacing without blocking the Core event loop.
+        course = await self._fetch(uid, "course", start, days)
+        await asyncio.sleep(0.5)
+        thnn = await self._fetch(uid, "thnn", start, days)
         due: dict[Key, datetime] = {}
         pairs: list[tuple[Source, Success | Failure]] = [("course", course), ("thnn", thnn)]
         for source, result in pairs:

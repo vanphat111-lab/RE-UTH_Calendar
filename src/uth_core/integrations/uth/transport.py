@@ -9,6 +9,7 @@ import httpx
 import structlog
 
 from uth_core.integrations.uth import moodle, portal
+from uth_core.integrations.uth.responses import RejectedSession
 from uth_core.modules.sessions import Credentials, Provider, RateLimited, Session, SessionError
 
 
@@ -22,6 +23,12 @@ def retry_seconds(value: str | None) -> int:
             return 300
 
 
+class VerificationCooldown(SessionError):
+    def __init__(self, remaining: float) -> None:
+        super().__init__("VERIFICATION_REQUIRED")
+        self.retry_after = ceil(remaining)
+
+
 class BorrowedTransport(httpx.AsyncBaseTransport):
     """Each login owns its cookies. Lifespan owns the shared connection pool."""
 
@@ -33,11 +40,17 @@ class BorrowedTransport(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         # Measure each wire request (including redirects) up to the response headers.
         log = structlog.get_logger().bind(
-            provider=self.provider.value, operation=self.operation, method=request.method
+            provider=self.provider.value,
+            operation=self.operation,
+            method=request.method,
+            transport=getattr(self.pool, "backend", "httpx"),
         )
         start = monotonic()
         try:
             response = await self.pool.handle_async_request(request)
+        except VerificationCooldown as exc:
+            log.info("uth.request.skipped", challenge=True, retry_after=exc.retry_after)
+            raise
         except (Exception, asyncio.CancelledError) as exc:
             log.warning(
                 "uth.request.failed",
@@ -60,8 +73,19 @@ class BorrowedTransport(httpx.AsyncBaseTransport):
 
 
 class UthLogin:
-    def __init__(self, pool: httpx.AsyncBaseTransport, concurrency: int = 3) -> None:
+    def __init__(
+        self,
+        pool: httpx.AsyncBaseTransport,
+        concurrency: int = 3,
+        *,
+        moodle_pools: dict[Provider, httpx.AsyncBaseTransport] | None = None,
+    ) -> None:
         self.pool = pool
+        self.moodle_pools = (
+            moodle_pools
+            if moodle_pools is not None
+            else {Provider.COURSE: pool, Provider.THNN: pool}
+        )
         self.slots = {p: asyncio.Semaphore(concurrency) for p in Provider}
         self.resume = {p: 0.0 for p in Provider}
 
@@ -94,6 +118,7 @@ class UthLogin:
     async def connection(
         self, provider: Provider, *, operation: str
     ) -> AsyncIterator[httpx.AsyncClient]:
+        pool = self.pool if provider == Provider.PORTAL else self.moodle_pools[provider]
         reading = operation != "login"
         origin = portal.ORIGIN if provider == Provider.PORTAL else moodle.ORIGINS[provider]
 
@@ -119,10 +144,7 @@ class UthLogin:
                 )
             if challenge:
                 raise SessionError("VERIFICATION_REQUIRED")
-            if reading and (
-                response.status_code == 401
-                or (provider != Provider.PORTAL and response.status_code == 403)
-            ):
+            if reading and response.status_code == 401:
                 raise RejectedSession("SESSION_REJECTED")
             if response.status_code == 403:
                 raise SessionError("UTH_ACCESS_DENIED")
@@ -147,7 +169,7 @@ class UthLogin:
                     headers={"User-Agent": portal.USER_AGENT}
                     if provider == Provider.PORTAL
                     else None,
-                    transport=BorrowedTransport(self.pool, provider, operation),
+                    transport=BorrowedTransport(pool, provider, operation),
                     trust_env=False,
                     timeout=15,
                     follow_redirects=provider != Provider.PORTAL,
@@ -165,7 +187,3 @@ class UthLogin:
             raise SessionError("UTH_TIMEOUT") from None
         except httpx.HTTPError:
             raise SessionError("UTH_UNAVAILABLE") from None
-
-
-class RejectedSession(SessionError):
-    """An authenticated read lost its session. Login failures are separate."""
