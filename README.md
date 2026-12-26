@@ -60,7 +60,7 @@ PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app 
 
 ## Backend Core
 
-App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 5/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần và trạng thái hệ thống.
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 7/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống và hai thao tác deadline.
 
 CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
 
@@ -111,6 +111,12 @@ Chạy `make test-db` để kiểm tra đăng ký, cập nhật, thay tài kho�
 Sau khi liên kết tài khoản, dùng cùng Bearer và X-End-User-Id để [đọc lịch](docs/api/schedules.md) qua `GET /v1/schedules/day?date=2027-01-01` hoặc `GET /v1/schedules/week?date=2027-01-01`. Có thể đặt `WEATHER_API_KEY` trong .env để bật dự báo cho lịch ngày.
 
 [GET /v1/system/status](docs/api/system.md) kiểm tra riêng Portal, Course, THNN và PostgreSQL. Client cần gửi cả hai header trên và có thể kiểm tra trước khi liên kết tài khoản.
+
+## C07 · Deadline Course và THNN
+
+[GET /v1/deadlines và PATCH dấu hoàn thành](docs/api/deadlines.md) dùng cùng Bearer và X-End-User-Id đã liên kết tài khoản. Mặc định lấy 7 ngày từ thời điểm gọi. Kiểm tra riêng `data.course.status` và `data.thnn.status`. Khi một nguồn lỗi, nguồn kia vẫn có thể trả danh sách.
+
+Không cần biến môi trường hay migration mới. Chạy `make test-db` để kiểm tra login Moodle giả lập, đọc lịch qua năm mới, gia hạn, đánh dấu và dọn trên PostgreSQL tạm.
 
 ## Xem log giao tiếp với trường
 

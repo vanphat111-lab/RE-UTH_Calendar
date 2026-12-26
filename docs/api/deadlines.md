@@ -2,7 +2,11 @@
 
 [← Mục lục](../README.md) · uthCalendar / REST, SSE và ACK
 
-Mặc định 7 ngày, days nguyên dương. Mỗi nguồn có status, items hoặc error. Một nguồn lỗi vẫn trả kết quả nguồn kia. PATCH chỉ thay đánh dấu cá nhân. Core xác định hạn từ dữ liệu quan sát được và áp dụng fallback nếu thiếu.
+Gửi Bearer và X-End-User-Id đã liên kết qua PUT /v1/account. Thiếu liên kết trả 409. GET mặc định lấy 7 ngày tính từ lúc gọi. Có `start_date=YYYY-MM-DD` thì bắt đầu lúc 00:00 theo Asia/Ho_Chi_Minh. `days` từ 1 đến 366 để giới hạn số tháng gửi trong một request Moodle. Tính cả hai đầu khoảng thời gian. Ngày hoặc khoảng không hợp lệ trả 422.
+
+`due_at` lấy từ `timesort` gốc theo múi giờ trường. Quy tắc hiển thị sớm 30 phút của Telegram cũ nằm ngoài API. Mỗi nguồn sắp tăng theo hạn, giữ một mục cho mỗi ID. Chỉ trả URL cùng nguồn, giữ tham số ID điều hướng và loại sesskey.
+
+Mỗi nguồn có status, items hoặc error. Một nguồn lỗi vẫn trả kết quả nguồn kia. PATCH chỉ thay đánh dấu cá nhân. Core xác định hạn từ dữ liệu quan sát được và áp dụng fallback nếu thiếu.
 
 | Method|Endpoint|Đầu vào|Đầu ra |
 |---|---|---|---|
@@ -34,3 +38,20 @@ Mặc định 7 ngày, days nguyên dương. Mỗi nguồn có status, items ho�
   }
 }
 ```
+
+## Thử trên máy local
+
+Đặt `BASE`, `TOKEN`, `TEST_USER` theo client và user đã liên kết. Lấy giá trị `ID` từ `data.course.items[].id` trước khi chạy PATCH. Đổi `course` thành `thnn` nếu chọn mục từ THNN.
+
+```bash
+curl -sS -H "Authorization: Bearer $TOKEN" -H "X-End-User-Id: $TEST_USER" \
+  "$BASE/v1/deadlines?start_date=$(date +%F)&days=14" | jq
+
+curl -sS -X PATCH -H "Authorization: Bearer $TOKEN" -H "X-End-User-Id: $TEST_USER" \
+  -H 'Content-Type: application/json' --data '{"completed":true}' \
+  "$BASE/v1/deadlines/course/${ID:?Chưa đặt ID}" | jq
+```
+
+Đặt `completed` thành `false` để bỏ dấu. PATCH lặp lại giữ nguyên thời điểm đánh dấu ban đầu. Chỉ nhận boolean JSON, không nhận hạn từ client. PATCH không gửi bài hoặc cập nhật trạng thái trên Moodle.
+
+HTTP 200 có thể chứa lỗi của cả hai nguồn. Ví dụ `COURSE_TIMEOUT`, `THNN_INVALID_DATA` hoặc `THNN_RATE_LIMITED`. Chỉ coi nguồn không có deadline khi nhận `SUCCESS` và `items=[]`.

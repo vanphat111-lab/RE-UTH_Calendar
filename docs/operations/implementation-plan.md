@@ -4,7 +4,7 @@
 
 **Mục tiêu hiện tại** là hoàn thành Core độc lập với mọi frontend. Core chạy một process cùng PostgreSQL, phục vụ REST, SSE và ACK. Dùng client HTTP trong tests để gọi API, đọc stream và gửi kết quả giả lập. Không cần bot token, polling, renderer, callback hay mã trong src/uth_telegram. Lập kế hoạch frontend riêng sau khi Core đạt mốc 5.
 
-Đã triển khai C01–C06. Các API nghiệp vụ từ C07 trở đi vẫn đang chờ. Mỗi dòng tương ứng một nhánh từ dev, merge về dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
+Đã triển khai C01–C07. Các API nghiệp vụ từ C08 trở đi vẫn đang chờ. Mỗi dòng tương ứng một nhánh từ dev, merge về dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
 
 ## 1. Khởi động Core và định danh
 
@@ -14,7 +14,7 @@
 | C02 | feat(core-api) | C01 | api/v1, trace_id, Problem Details, Bearer → client_id, X-End-User-Id và quyền admin. Phân biệt 401, 403, 422. Không buộc SSE và ACK có header user |
 | C03 | feat(core-users) | C02 | modules/users, modules/spam và repository. Test tạo đồng thời, cách ly client, ban trước đăng ký, hết ban. Đối chiếu ngưỡng spam ở [commit gốc](sources.md) |
 
-**C01–C06 đã có test. Tiếp theo là C07.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 34 operation. Không thêm SDK provider ở bước này.
+**C01–C07 đã có test. Tiếp theo là C08.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 34 operation. Không thêm SDK provider ở bước này.
 
 ## 2. Liên kết tài khoản và tra cứu
 
@@ -25,7 +25,7 @@
 | C06 | feat(core-schedules) | C05 | Lịch ngày, tuần, weather và system/status. Test HTTP từ PUT account đến GET lịch sau restart trên PostgreSQL tạm. Phân biệt nguồn lỗi, ngày nghỉ, tạm ngưng và thiếu dự báo |
 | C07 | feat(core-deadlines) | C05 | Course và THNN, GET và PATCH deadline. Test lỗi từng nguồn, ID trùng, gia hạn và hạn chưa biết. Viết use case dọn dấu hoàn thành để C08 gọi |
 
-**Mốc kiểm chứng đầu tiên về nghiệp vụ** là C06. Client HTTP đăng ký, đọc lịch, khởi động lại Core rồi đọc lại lịch bằng phiên đã lưu. C07 có thể làm độc lập sau C05.
+**Mốc kiểm chứng đầu tiên về nghiệp vụ** là C06. Client HTTP đăng ký, đọc lịch, khởi động lại Core rồi đọc lại lịch bằng phiên đã lưu. C07 đã kiểm tra bằng Moodle giả lập. Cần đối soát đăng nhập, cookie và dữ liệu thật của cả hai nguồn.
 
 ## 3. Công việc nền và giao thông báo
 

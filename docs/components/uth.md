@@ -33,7 +33,7 @@ Mốc 989aeae có [API UTH Android](https://github.com/vanphat111-lab/uthCalenda
 | deadlines | Nhận datetime có múi giờ trường. Lấy đủ các tháng, lọc timesort gồm cả hai đầu, giữ ID xuất hiện đầu tiên và sắp tăng theo thời gian. |
 | Phiên bị từ chối | Portal 401 hoặc Moodle báo hết phiên thì làm mới và đọc lại đúng một lần. Thất bại lần hai thu hồi phiên. Challenge và 429 không kích hoạt login lại. |
 
-Các hàm nằm trong app.state.uth_calendar khi có ENCRYPTION_KEY. C06 và C07 còn cần ánh xạ response nghiệp vụ, API và quyền. Không gọi trường trong CI.
+Các hàm nằm trong app.state.uth_calendar khi có ENCRYPTION_KEY. C06 và C07 dùng chung adapter này cho lịch và deadline. Không gọi trường trong CI.
 
 ### Khác biệt cần kiểm tra trước khi chạy thật
 
