@@ -16,16 +16,20 @@ def success(request: Request, data: Any) -> dict[str, Any]:
     return {"data": data, "meta": {"trace_id": request.state.trace_id}}
 
 
-def problem(request: Request, status: int, headers: dict[str, str] | None = None) -> JSONResponse:
+def problem(
+    request: Request, status: int, headers: dict[str, str] | None = None, *, code: str | None = None
+) -> JSONResponse:
     name = HTTPStatus(status).name
+    error_code = code or {422: "VALIDATION_ERROR", 429: "RATE_LIMITED"}.get(status, name)
     return JSONResponse(
         {
-            "type": "urn:uth:error:" + name.lower().replace("_", "-"),
+            "type": "urn:uth:error:" + (code or name).lower().replace("_", "-"),
             "title": HTTPStatus(status).phrase,
             "status": status,
-            "code": {422: "VALIDATION_ERROR", 429: "RATE_LIMITED"}.get(status, name),
+            "code": error_code,
             "detail": HTTPStatus(status).description,
-            "retryable": status in (429, 502, 503, 504),
+            "retryable": status in (429, 502, 503, 504)
+            and error_code not in {"UTH_ACCESS_DENIED", "UTH_NOT_CONFIGURED"},
             "trace_id": request.state.trace_id,
         },
         status_code=status,

@@ -5,8 +5,11 @@ import httpx
 from fastapi import FastAPI
 
 from uth_core.api import health, protocol
+from uth_core.api.v1 import account
+from uth_core.application.accounts import Accounts
 from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
+from uth_core.infrastructure.accounts import PostgresAccounts
 from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
 from uth_core.integrations.uth.calendar import UthCalendar
@@ -32,9 +35,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.http = http
                 app.state.sessions = None
                 app.state.uth_calendar = None
+                cipher = None
+                transport = UthLogin(pool, config.uth_concurrency)
+                sessions = None
                 if config.encryption_key:
                     cipher = Cipher(config.encryption_key.get_secret_value())
-                    transport = UthLogin(pool, config.uth_concurrency)
                     sessions = Sessions(
                         PostgresSessions(engine, cipher, token_expiry),
                         transport,
@@ -42,12 +47,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     )
                     app.state.sessions = sessions
                     app.state.uth_calendar = UthCalendar(sessions, transport)
-                    try:
-                        yield
-                    finally:
-                        await sessions.close()
-                else:
+                app.state.accounts = Accounts(PostgresAccounts(engine, cipher), transport, sessions)
+                try:
                     yield
+                finally:
+                    if sessions is not None:
+                        await sessions.close()
         finally:
             await engine.dispose()
 
@@ -55,4 +60,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = config
     protocol.install(app)
     app.include_router(health.router)
+    app.include_router(account.router)
     return app
