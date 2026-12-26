@@ -51,7 +51,7 @@ Cả hai nguồn dùng [moodle.py](../../src/uth_core/integrations/uth/moodle.py
 
 | Bước ở bản cũ | Điểm thực thi trong Core |
 |---|---|
-| scanAllMoodleDeadlines | Deadlines.read quét Course, chờ 0,5 giây rồi quét THNN. Lỗi riêng từng nguồn vẫn có kết quả độc lập. |
+| scanAllMoodleDeadlines | Từ C07.1, Deadlines.read quét Course và THNN song song. Lỗi riêng từng nguồn vẫn có kết quả độc lập. |
 | getValidCourseSession | Sessions.get dùng lại cookie và sesskey trong RAM tối đa 7200 giây, đến hạn cookie nếu sớm hơn. |
 | fetchMoodleSession | moodle.login đọc form, gửi thông tin đăng nhập rồi lấy sesskey từ trang môn học. Chỉ cho phép chuyển hướng cùng origin. |
 | prepareMonthlyPayload | prepare_window và monthly_payload chọn các tháng từ ngày bắt đầu tới tháng chứa thời điểm kết thúc. |

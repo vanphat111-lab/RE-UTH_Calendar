@@ -1,5 +1,6 @@
 """Read UTH calendars. Keep upstream records intact for rendering and Caldera."""
 
+import asyncio
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, time, timedelta
@@ -35,10 +36,27 @@ def _start(row: Record) -> str | None:
         return None
 
 
+type MonthKey = tuple[int, datetime, Provider, tuple[date, ...]]
+
+
 class UthCalendar:
     def __init__(self, sessions: Sessions, transport: UthLogin) -> None:
         self.sessions = sessions
         self.transport = transport
+        self._pending: dict[MonthKey, asyncio.Task[Rows]] = {}
+
+    async def close(self) -> None:
+        tasks = list(self._pending.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self._pending.clear()
+
+    def _finish(self, key: MonthKey, task: asyncio.Task[Rows]) -> None:
+        if self._pending.get(key) is task:
+            del self._pending[key]
+        if not task.cancelled():
+            task.exception()
 
     async def _read(
         self,
@@ -46,8 +64,10 @@ class UthCalendar:
         provider: Provider,
         operation: str,
         fetch: Callable[[httpx.AsyncClient, Session], Awaitable[Rows]],
+        *,
+        revision: datetime | None = None,
     ) -> Rows:
-        session = await self.sessions.get(user_id, provider)
+        session = await self.sessions.get(user_id, provider, revision=revision)
         for attempt in range(2):
             try:
                 async with self.transport.connection(provider, operation=operation) as http:
@@ -115,7 +135,14 @@ class UthCalendar:
                     row["tuGio"] = starts.pop()
         return rows
 
-    async def months(self, user_id: int, provider: Provider, months: list[date]) -> Rows:
+    async def months(
+        self,
+        user_id: int,
+        provider: Provider,
+        months: list[date],
+        *,
+        revision: datetime | None = None,
+    ) -> Rows:
         if provider not in (Provider.COURSE, Provider.THNN) or not months:
             raise ValueError("Moodle provider and at least one month required")
         payload = moodle.monthly_payload(months)
@@ -123,11 +150,33 @@ class UthCalendar:
         async def fetch(http: httpx.AsyncClient, session: Session) -> Rows:
             return await moodle.request_calendar(http, session, payload)
 
-        return await self._read(user_id, provider, "calendar.months", fetch)
+        return await self._read(user_id, provider, "calendar.months", fetch, revision=revision)
 
     async def deadlines(
-        self, user_id: int, provider: Provider, start: datetime, days: int = 7
+        self,
+        user_id: int,
+        provider: Provider,
+        start: datetime,
+        days: int = 7,
+        *,
+        revision: datetime | None = None,
     ) -> Rows:
         months, first, last = moodle.prepare_window(start, days)
-        data = await self.months(user_id, provider, months)
+        if revision is None:
+            data = await self.months(user_id, provider, months)
+        else:
+            # The upstream payload is monthly. Each caller filters its own exact window.
+            key = (user_id, revision, provider, tuple(months))
+            task = self._pending.get(key)
+            if task is None or task.done():
+                task = asyncio.create_task(
+                    self.months(user_id, provider, months, revision=revision)
+                )
+                self._pending[key] = task
+                task.add_done_callback(lambda done: self._finish(key, done))
+            else:
+                structlog.get_logger().info(
+                    "uth.request.join", provider=provider.value, operation="calendar.months"
+                )
+            data = await asyncio.shield(task)
         return moodle.deadline_events(data, first, last)

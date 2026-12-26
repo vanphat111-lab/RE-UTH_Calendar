@@ -6,7 +6,7 @@ Gửi Bearer và X-End-User-Id đã liên kết qua PUT /v1/account. Thiếu li�
 
 `due_at` lấy từ `timesort` gốc theo múi giờ trường. Quy tắc hiển thị sớm 30 phút của Telegram cũ nằm ngoài API. Mỗi nguồn sắp tăng theo hạn, giữ một mục cho mỗi ID. Chỉ trả URL cùng nguồn, giữ tham số ID điều hướng và loại sesskey.
 
-Mỗi nguồn có status, items hoặc error. Một nguồn lỗi vẫn trả kết quả nguồn kia. PATCH chỉ thay đánh dấu cá nhân. Core xác định hạn từ dữ liệu quan sát được và áp dụng fallback nếu thiếu.
+Mỗi nguồn có status, items hoặc error. Một nguồn lỗi vẫn trả kết quả nguồn kia. PATCH chỉ thay đánh dấu cá nhân. Mỗi lần tra cứu mới lấy dữ liệu từ trường. Chỉ các truy vấn đồng thời có cùng request Moodle và tài khoản mới chia sẻ lượt gọi đang chạy. Dấu mới có thời hạn lưu dự phòng 90 ngày cho tới khi GET gặp lại mục đó và tính lại theo hạn Moodle.
 
 | Method|Endpoint|Đầu vào|Đầu ra |
 |---|---|---|---|

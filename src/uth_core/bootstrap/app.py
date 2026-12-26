@@ -53,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     moodle_pools={Provider.COURSE: course, Provider.THNN: thnn},
                 )
                 sessions = None
+                calendar = None
                 if config.encryption_key:
                     cipher = Cipher(config.encryption_key.get_secret_value())
                     sessions = Sessions(
@@ -61,7 +62,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         config.uth_cache_size,
                     )
                     app.state.sessions = sessions
-                    app.state.uth_calendar = UthCalendar(sessions, transport)
+                    calendar = UthCalendar(sessions, transport)
+                    app.state.uth_calendar = calendar
                 app.state.accounts = Accounts(PostgresAccounts(engine, cipher), transport, sessions)
                 app.state.deadlines = Deadlines(
                     app.state.accounts, app.state.uth_calendar, PostgresCompletions(engine), ORIGINS
@@ -80,6 +82,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 try:
                     yield
                 finally:
+                    if calendar is not None:
+                        await calendar.close()
                     if sessions is not None:
                         await sessions.close()
         finally:

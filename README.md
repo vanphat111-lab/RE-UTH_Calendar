@@ -139,6 +139,7 @@ docker compose logs --no-log-prefix core |
 | Sự kiện | Cách đọc |
 |---|---|
 | `uth.request.completed`, `uth.request.failed` | Mỗi lần gửi HTTP, kể cả redirect. `transport` cho biết thư viện mạng. `duration_ms` của HTTPX tính tới lúc nhận header, curl_cffi tính tới lúc nhận xong body hoặc gặp lỗi. `upstream_status` là mã HTTP khi đã nhận phản hồi. HTTP thành công vẫn có thể gặp lỗi khi đọc dữ liệu. |
+| `uth.request.join` | Dùng chung lượt tra tháng Moodle đang chạy. Lượt tra sau khi hoàn tất sẽ gọi lại trường. |
 | `uth.request.skipped` | Core đang chờ xác minh Moodle, chưa gửi request. `retry_after` tính bằng giây. |
 | `uth.access.denied` | Trường trả 403 hoặc challenge. |
 | `uth.login.completed`, `uth.login.failed` | Kết quả xác thực sau khi xử lý phản hồi. |

@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
@@ -217,3 +218,76 @@ async def test_moodle_login_redirect_refreshes_only_once() -> None:
     with pytest.raises(SessionError, match="SESSION_REJECTED"):
         await api.months(1, Provider.COURSE, [DAY])
     assert login.count == store.revoked == 2
+
+
+@pytest.mark.asyncio
+async def test_inflight_month_is_shared_only_until_completion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api, _, _ = reader(lambda _: httpx.Response(500))
+    start = datetime(2026, 12, 2, tzinfo=UTC)
+    gate = asyncio.Event()
+    calls = []
+
+    async def months(uid, provider, dates, *, revision):
+        calls.append((uid, provider, tuple(dates), revision))
+        await gate.wait()
+        event = {"id": len(calls), "timesort": int(start.timestamp()) + 2 * 86400}
+        return [{"data": {"weeks": [{"days": [{"events": [event]}]}]}}]
+
+    monkeypatch.setattr(api, "months", months)
+
+    def read(uid=1, provider=Provider.COURSE, first=start, days=7, revision=start):
+        return asyncio.create_task(api.deadlines(uid, provider, first, days, revision=revision))
+
+    leader = read()
+    followers = [
+        read(),
+        read(days=1),
+        read(uid=2),
+        read(provider=Provider.THNN),
+        read(first=start + timedelta(days=31)),
+        read(revision=start + timedelta(seconds=1)),
+    ]
+    await asyncio.sleep(0)
+    leader.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await leader
+    gate.set()
+    results = await asyncio.gather(*followers)
+    assert len(calls) == len(set(calls)) == 5
+    assert results[0][0]["id"] == 5 and results[1] == []
+    assert not api._pending
+    assert (await read())[0]["id"] == 6
+    assert len(calls) == 6
+    await api.close()
+
+
+@pytest.mark.asyncio
+async def test_inflight_failure_and_shutdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    api, _, _ = reader(lambda _: httpx.Response(500))
+    start = datetime(2026, 12, 2, tzinfo=UTC)
+    calls = 0
+    waiting = asyncio.Event()
+
+    async def months(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise SessionError("UTH_TIMEOUT")
+        waiting.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(api, "months", months)
+
+    async def read():
+        return await api.deadlines(1, Provider.THNN, start, revision=start)
+
+    with pytest.raises(SessionError, match="UTH_TIMEOUT"):
+        await read()
+    task = asyncio.create_task(read())
+    await asyncio.wait_for(waiting.wait(), 1)
+    await api.close()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert calls == 2 and not api._pending

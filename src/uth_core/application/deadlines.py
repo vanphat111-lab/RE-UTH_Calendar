@@ -1,5 +1,4 @@
 import asyncio
-from collections import OrderedDict
 from dataclasses import replace
 from datetime import datetime
 from typing import Any, Protocol
@@ -20,7 +19,7 @@ from uth_core.modules.sessions import Provider, SessionError
 
 class MoodleCalendar(Protocol):
     async def deadlines(
-        self, user_id: int, provider: Provider, start: datetime, days: int
+        self, user_id: int, provider: Provider, start: datetime, days: int, *, revision: datetime
     ) -> list[dict[str, Any]]: ...
 
 
@@ -36,18 +35,15 @@ class Deadlines:
         self.calendar = calendar
         self.store = store
         self.origins = origins
-        # Only pending GET -> PATCH lookups live in RAM. Marks and their expiry live in Postgres.
-        self._seen: OrderedDict[tuple[int, Key], datetime] = OrderedDict()
-        self._locks = [asyncio.Lock() for _ in range(128)]
 
     async def _fetch(
-        self, uid: int, source: Source, start: datetime, days: int
+        self, uid: int, source: Source, start: datetime, days: int, revision: datetime
     ) -> Success | Failure:
         if self.calendar is None:
             raise SessionError("UTH_NOT_CONFIGURED")
         provider = Provider(source)
         try:
-            rows = await self.calendar.deadlines(uid, provider, start, days)
+            rows = await self.calendar.deadlines(uid, provider, start, days, revision=revision)
             items = {}
             for row in rows:
                 item = deadline(row, self.origins[provider])
@@ -83,23 +79,17 @@ class Deadlines:
         revision = await self.accounts.status(uid)
         if revision is None:
             raise SessionError("ACCOUNT_NOT_LINKED")
-        # Match scanAllMoodleDeadlines pacing without blocking the Core event loop.
-        course = await self._fetch(uid, "course", start, days)
-        await asyncio.sleep(0.5)
-        thnn = await self._fetch(uid, "thnn", start, days)
+        course, thnn = await asyncio.gather(
+            self._fetch(uid, "course", start, days, revision),
+            self._fetch(uid, "thnn", start, days, revision),
+        )
         due: dict[Key, datetime] = {}
         pairs: list[tuple[Source, Success | Failure]] = [("course", course), ("thnn", thnn)]
         for source, result in pairs:
             if isinstance(result, Success):
                 for item in result.items:
                     due[source, item.id] = item.due_at
-        async with self._locks[uid % len(self._locks)]:
-            marked = await self.store.observe(uid, revision, due)
-            for key, stamp in due.items():
-                self._seen[uid, key] = stamp
-                self._seen.move_to_end((uid, key))
-                if len(self._seen) > 8192:
-                    self._seen.popitem(last=False)
+        marked = await self.store.observe(uid, revision, due)
         for source, result in pairs:
             if isinstance(result, Success):
                 result.items[:] = [
@@ -109,8 +99,7 @@ class Deadlines:
         return Results(course, thnn)
 
     async def mark(self, uid: int, key: Key, completed: bool) -> None:
-        async with self._locks[uid % len(self._locks)]:
-            await self.store.mark(uid, key, completed, self._seen.get((uid, key)))
+        await self.store.mark(uid, key, completed)
 
     async def cleanup(self, now: datetime) -> int:
         if now.utcoffset() is None:

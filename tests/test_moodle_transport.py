@@ -160,6 +160,7 @@ async def test_course_thnn_demo(monkeypatch: pytest.MonkeyPatch) -> None:
 
     logins = {"courses.ut.edu.vn": 0, "thnn.ut.edu.vn": 0}
     keys = []
+    both_started = asyncio.Barrier(2)
 
     async def reply(self, method, url, *, headers, data, **kwargs):
         timeout = kwargs["timeout"]
@@ -174,6 +175,8 @@ async def test_course_thnn_demo(monkeypatch: pytest.MonkeyPatch) -> None:
                 assert timeout == 20 and "cookie" not in dict(headers)
                 response.content = form
                 logins[host] += 1
+                if logins[host] == 1:
+                    await asyncio.wait_for(both_started.wait(), 2)
             else:
                 assert timeout == 25 and parse_qs(data.decode())["logintoken"] == ["form"]
                 response.status_code = 303
@@ -224,5 +227,6 @@ async def test_course_thnn_demo(monkeypatch: pytest.MonkeyPatch) -> None:
                 (item,) = data[source]["items"]
                 assert item["title"] == title and item["completed"] is completed
                 assert item["due_at"] == "2027-01-01T07:00:00+07:00"
-        assert keys == ["c1", "t1", "c1", "c2", "t1"]
+        assert [k for k in keys if k.startswith("c")] == ["c1", "c1", "c2"]
+        assert keys.count("t1") == 2
         assert logins == {"courses.ut.edu.vn": 2, "thnn.ut.edu.vn": 1}
