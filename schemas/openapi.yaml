@@ -200,6 +200,7 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 366
           default: 7
       responses:
         '200':
@@ -246,6 +247,7 @@ paths:
         in: path
         required: true
         schema:
+          type: string
           enum:
           - course
           - thnn
@@ -254,6 +256,9 @@ paths:
         required: true
         schema:
           type: string
+          minLength: 1
+          maxLength: 256
+          pattern: '^[^\s\x00/]+$'
       responses:
         '200':
           description: completed
@@ -1515,6 +1520,11 @@ components:
             const: ERROR
           error:
             type: object
+            properties:
+              code:
+                type: string
+            required: [code]
+            additionalProperties: false
         required:
         - status
         - error
