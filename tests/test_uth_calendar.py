@@ -94,7 +94,11 @@ async def test_schedule_queries_and_fallback() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("again", [True, False])
-async def test_refresh_once(again: bool) -> None:
+async def test_refresh_once(again: bool, capsys: pytest.CaptureFixture[str]) -> None:
+    from uth_core.infrastructure.logging import configure
+
+    configure("INFO")
+
     def handler(request: httpx.Request) -> httpx.Response:
         if request.headers["Authorization"] == "Bearer token1" or again:
             return httpx.Response(401)
@@ -107,6 +111,12 @@ async def test_refresh_once(again: bool) -> None:
     else:
         assert await api.schedule(1, DAY) == []
     assert login.count == 2 and store.revoked == (2 if again else 1)
+    output = capsys.readouterr().out
+    assert "token1" not in output and "token2" not in output
+    events = [json.loads(line)["event"] for line in output.splitlines()]
+    assert events.count("uth.request.retry") == events.count("uth.session.refresh") == 1
+    assert events.count("uth.session.revoked") == store.revoked
+    assert events.count("uth.session.miss") == 2
 
 
 @pytest.mark.asyncio

@@ -7,6 +7,7 @@ from enum import StrEnum
 from typing import Any
 
 import httpx
+import structlog
 
 from uth_core.integrations.uth.portal import Throttled
 from uth_core.integrations.uth.transport import RejectedSession, UthLogin
@@ -77,12 +78,17 @@ class UthCalendar:
         self,
         user_id: int,
         provider: Provider,
+        operation: str,
         fetch: Callable[[httpx.AsyncClient, Session], Awaitable[Rows]],
     ) -> Rows:
         session = await self.sessions.get(user_id, provider)
         for attempt in range(2):
             try:
-                async with self.transport.connection(provider, reading=True) as http:
+                async with self.transport.connection(provider, operation=operation) as http:
+                    if attempt:
+                        structlog.get_logger().info(
+                            "uth.request.retry", provider=provider.value, operation=operation
+                        )
                     return await fetch(http, session)
             except RejectedSession:
                 if attempt:
@@ -114,7 +120,7 @@ class UthCalendar:
                 raise SessionError("INVALID_PORTAL_RESPONSE")
             return _rows(data.get("body"))
 
-        return await self._read(user_id, Provider.PORTAL, fetch)
+        return await self._read(user_id, Provider.PORTAL, f"schedule.{scope.name.lower()}", fetch)
 
     async def week(self, user_id: int, target: date) -> Rows:
         rows = await self.schedule(user_id, target, Scope.WEEK)
@@ -172,7 +178,7 @@ class UthCalendar:
                 raise SessionError("INCOMPLETE_MOODLE_RESPONSE")
             return rows
 
-        return await self._read(user_id, provider, fetch)
+        return await self._read(user_id, provider, "calendar.months", fetch)
 
     async def deadlines(
         self, user_id: int, provider: Provider, start: datetime, days: int = 7

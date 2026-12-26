@@ -1,6 +1,7 @@
 import httpx
 
 from uth_core.integrations.uth import moodle, portal
+from uth_core.integrations.uth.transport import BorrowedTransport
 from uth_core.modules.sessions import Provider
 
 
@@ -16,7 +17,8 @@ async def reachable(pool: httpx.AsyncBaseTransport, provider: Provider) -> bool:
         if provider == Provider.PORTAL
         else {"Accept": moodle.HTML_ACCEPT}
     )
-    response = await pool.handle_async_request(httpx.Request("GET", url, headers=headers))
+    transport = BorrowedTransport(pool, provider, "status")
+    response = await transport.handle_async_request(httpx.Request("GET", url, headers=headers))
     try:
         if response.headers.get("cf-mitigated", "").lower() == "challenge":
             return False

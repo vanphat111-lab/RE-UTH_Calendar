@@ -25,11 +25,38 @@ def retry_seconds(value: str | None) -> int:
 class BorrowedTransport(httpx.AsyncBaseTransport):
     """Each login owns its cookies. Lifespan owns the shared connection pool."""
 
-    def __init__(self, pool: httpx.AsyncBaseTransport) -> None:
+    def __init__(self, pool: httpx.AsyncBaseTransport, provider: Provider, operation: str) -> None:
         self.pool = pool
+        self.provider = provider
+        self.operation = operation
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        return await self.pool.handle_async_request(request)
+        # Measure each wire request (including redirects) up to the response headers.
+        log = structlog.get_logger().bind(
+            provider=self.provider.value, operation=self.operation, method=request.method
+        )
+        start = monotonic()
+        try:
+            response = await self.pool.handle_async_request(request)
+        except (Exception, asyncio.CancelledError) as exc:
+            log.warning(
+                "uth.request.failed",
+                error_type=type(exc).__name__,
+                duration_ms=round((monotonic() - start) * 1000),
+            )
+            raise
+        status = response.status_code
+        challenge = response.headers.get("cf-mitigated", "").strip().lower() == "challenge"
+        if self.operation == "status":
+            ok = status == 200 or (self.provider == Provider.PORTAL and status == 401)
+        else:
+            ok = status < 400
+        log = log.bind(upstream_status=status, duration_ms=round((monotonic() - start) * 1000))
+        if ok and not challenge:
+            log.info("uth.request.completed")
+        else:
+            log.warning("uth.request.failed", challenge=challenge)
+        return response
 
 
 class UthLogin:
@@ -50,15 +77,24 @@ class UthLogin:
         credentials: Credentials,
         verification: str | None = None,
     ) -> Session:
-        async with self.connection(provider) as http:
-            if provider == Provider.PORTAL:
-                return await portal.login(http, user_id, credentials, verification)
-            return await moodle.login(http, provider, credentials)
+        log = structlog.get_logger().bind(provider=provider.value)
+        try:
+            async with self.connection(provider, operation="login") as http:
+                if provider == Provider.PORTAL:
+                    session = await portal.login(http, user_id, credentials, verification)
+                else:
+                    session = await moodle.login(http, provider, credentials)
+        except Exception as exc:
+            log.warning("uth.login.failed", error_type=type(exc).__name__)
+            raise
+        log.info("uth.login.completed")
+        return session
 
     @asynccontextmanager
     async def connection(
-        self, provider: Provider, *, reading: bool = False
+        self, provider: Provider, *, operation: str
     ) -> AsyncIterator[httpx.AsyncClient]:
+        reading = operation != "login"
         origin = portal.ORIGIN if provider == Provider.PORTAL else moodle.ORIGINS[provider]
 
         async def guard(request: httpx.Request) -> None:
@@ -76,7 +112,7 @@ class UthLogin:
                 structlog.get_logger().warning(
                     "uth.access.denied",
                     provider=provider.value,
-                    operation="read" if reading else "login",
+                    operation=operation,
                     upstream_status=response.status_code,
                     response_kind=kind,
                     challenge=challenge,
@@ -111,7 +147,7 @@ class UthLogin:
                     headers={"User-Agent": portal.USER_AGENT}
                     if provider == Provider.PORTAL
                     else None,
-                    transport=BorrowedTransport(self.pool),
+                    transport=BorrowedTransport(self.pool, provider, operation),
                     trust_env=False,
                     timeout=15,
                     follow_redirects=provider != Provider.PORTAL,

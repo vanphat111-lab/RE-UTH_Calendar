@@ -1,4 +1,5 @@
 import asyncio
+import json
 from functools import partial
 
 import httpx
@@ -12,7 +13,9 @@ from uth_core.modules.sessions import Provider
 
 
 @pytest.mark.asyncio
-async def test_independent_probes(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_independent_probes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.setenv("CLIENT_TOKENS", '{"local":"first"}')
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg:///unused")
     calls = []
@@ -49,6 +52,15 @@ async def test_independent_probes(monkeypatch: pytest.MonkeyPatch) -> None:
         http.headers["X-End-User-Id"] = "example"
         responses = await asyncio.gather(*(http.get(path) for _ in range(4)))
         assert len(calls) == 3
+        output = capsys.readouterr().out
+        assert "offline" not in output
+        events = [json.loads(line) for line in output.splitlines()]
+        probes = {e["provider"]: e for e in events if e.get("operation") == "status"}
+        assert probes["course"]["event"] == "uth.request.failed"
+        assert probes["course"]["error_type"] == "ConnectError"
+        assert probes["portal"]["event"] == "uth.request.completed"
+        assert probes["portal"]["upstream_status"] == 401
+        assert probes["thnn"]["upstream_status"] == 200
         for response in responses:
             data = response.json()["data"]
             assert data["portal"]["status"] == data["thnn"]["status"] == "AVAILABLE"

@@ -8,6 +8,10 @@ from enum import StrEnum
 from time import monotonic
 from typing import Protocol
 
+import structlog
+
+log = structlog.get_logger()
+
 
 class Provider(StrEnum):
     PORTAL = "portal"
@@ -94,6 +98,8 @@ class Sessions:
             self._pending[key] = task
             self._running.add(task)
             task.add_done_callback(lambda done: self._finish(key, done))
+        else:
+            log.info("uth.session.join", provider=provider.value)
         return await asyncio.shield(task)
 
     def _finish(self, key: Key, done: asyncio.Task[Session]) -> None:
@@ -121,11 +127,14 @@ class Sessions:
                 and (provider != Provider.PORTAL or account.portal == cached[1])
             ):
                 self._cache.move_to_end(key)
+                log.info("uth.session.hit", provider=provider.value, source="memory")
                 return cached[1]
             self._cache.pop(key, None)
             if account.portal is not None and account.portal.valid():
                 self._remember(key, account.revision, account.portal)
+                log.info("uth.session.hit", provider=provider.value, source="database")
                 return account.portal
+            log.info("uth.session.miss", provider=provider.value)
             blocked = self._blocked.get(key)
             if blocked and blocked[0] == account.revision and blocked[2] > monotonic():
                 raise SessionError(blocked[1])
@@ -159,6 +168,7 @@ class Sessions:
             self._cache.popitem(last=False)
 
     async def refresh(self, user_id: int, rejected: Session) -> Session:
+        log.info("uth.session.refresh", provider=rejected.provider.value)
         await self.revoke(user_id, rejected.provider, rejected=rejected)
         return await self.get(user_id, rejected.provider)
 
@@ -185,6 +195,7 @@ class Sessions:
             self._pending.pop(key, None)
             self._cache.pop(key, None)
             await self.store.revoke(user_id, provider)
+            log.info("uth.session.revoked", provider=provider.value)
 
     async def evict_user(self, user_id: int) -> None:
         """Discard stale in-memory work without deleting the newly verified DB session."""

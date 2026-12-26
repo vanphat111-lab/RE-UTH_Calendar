@@ -184,6 +184,9 @@ async def test_forbidden_login_diagnostics(
         await client.login(1, Provider.PORTAL, CREDS)
     output = capsys.readouterr().out
     assert "private-response" not in output and CREDS.password not in output
-    event = json.loads(output)
+    failed, event, login = [json.loads(line) for line in output.splitlines()]
+    assert failed["event"] == "uth.request.failed" and failed["upstream_status"] == 403
+    assert event["event"] == "uth.access.denied"
+    assert login["event"] == "uth.login.failed"
     assert event["challenge"] is challenge and event["upstream_status"] == 403
     assert event["operation"] == "login" and event["provider"] == "portal"
