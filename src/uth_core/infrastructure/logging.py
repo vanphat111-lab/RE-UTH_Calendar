@@ -9,6 +9,8 @@ def safe_fields(logger: Any, method: str, fields: structlog.typing.EventDict) ->
     allowed = {
         "event",
         "trace_id",
+        "job_id",
+        "attempt",
         "status",
         "duration_ms",
         "error_type",
