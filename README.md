@@ -120,6 +120,16 @@ Không cần biến môi trường hay migration mới. Chạy `make test-db` đ
 
 Course và THNN dùng curl_cffi để gửi HTTP. Xem [kết nối Moodle](docs/components/uth.md) để kiểm tra session và thời gian chờ xác minh. Khi nâng cấp bản local cần build lại image để cài thư viện mới.
 
+## C08 · Job nền và lịch chạy
+
+Core bật `JOBS_ENABLED=true` mặc định, chạy [worker PostgreSQL](docs/runtime/jobs.md) và [APScheduler](docs/runtime/scheduler.md) trong cùng process. Core dọn dấu deadline hết hạn lúc 03:00 theo giờ Việt Nam và kiểm tra mốc dọn gần nhất khi khởi động. Nếu có `WEATHER_API_KEY`, Core cập nhật dự báo ba cơ sở lúc khởi động và mỗi đầu giờ từ 04:00 đến 22:00. Không cần migration mới.
+
+Xem trạng thái gần nhất mà không in payload.
+
+```sh
+docker compose exec -T db psql -U uth -d uth -c 'SELECT type,status,attempts,run_at,lease_until,last_error FROM background_jobs ORDER BY created_at DESC LIMIT 12'
+```
+
 ## Xem log giao tiếp với trường
 
 Mặc định Core ghi JSON ở mức INFO. Để xem các lần gọi trường, đăng nhập, session và dự báo, chạy lệnh sau trong một terminal rồi gọi API ở terminal khác.
