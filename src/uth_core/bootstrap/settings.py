@@ -9,6 +9,7 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    jobs_enabled: bool = True
     weather_api_key: SecretStr | None = None
     encryption_key: SecretStr | None = None
     uth_concurrency: int = Field(default=3, ge=1, le=32)

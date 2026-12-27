@@ -15,6 +15,8 @@ from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
 from uth_core.infrastructure.accounts import PostgresAccounts
 from uth_core.infrastructure.deadlines import PostgresCompletions
+from uth_core.infrastructure.jobs import PostgresJobs
+from uth_core.infrastructure.scheduler import Scheduler
 from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
 from uth_core.integrations.uth.calendar import UthCalendar
@@ -79,9 +81,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     thnn=partial(reachable, thnn, Provider.THNN),
                     database=partial(database.ready, engine, config.ready_timeout),
                 )
+                scheduler = Scheduler(PostgresJobs(engine), app.state.deadlines.cleanup, weather)
+                app.state.scheduler = scheduler
+                app.state.jobs = scheduler.worker
+                if config.jobs_enabled:
+                    scheduler.start()
                 try:
                     yield
                 finally:
+                    if config.jobs_enabled:
+                        await scheduler.close()
                     if calendar is not None:
                         await calendar.close()
                     if sessions is not None:
