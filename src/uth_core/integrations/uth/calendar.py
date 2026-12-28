@@ -44,7 +44,7 @@ class UthCalendar:
         self.observe: Callable[..., Awaitable[None]] | None = None
         self.sessions = sessions
         self.transport = transport
-        self._pending: dict[MonthKey, asyncio.Task[Rows]] = {}
+        self._pending: dict[MonthKey, tuple[datetime, asyncio.Task[Rows]]] = {}
 
     async def _observe(
         self, uid: int, scope: str, periods: list[date], rows: Rows, stamp: datetime
@@ -59,14 +59,14 @@ class UthCalendar:
             structlog.get_logger().warning("calendar.observe_failed", error_type=type(exc).__name__)
 
     async def close(self) -> None:
-        tasks = list(self._pending.values())
+        tasks = [task for _, task in self._pending.values()]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self._pending.clear()
 
     def _finish(self, key: MonthKey, task: asyncio.Task[Rows]) -> None:
-        if self._pending.get(key) is task:
+        if key in self._pending and self._pending[key][1] is task:
             del self._pending[key]
         if not task.cancelled():
             task.exception()
@@ -190,14 +190,16 @@ class UthCalendar:
         else:
             # The upstream payload is monthly. Each caller filters its own exact window.
             key = (user_id, revision, provider, tuple(months))
-            task = self._pending.get(key)
-            if task is None or task.done():
+            pending = self._pending.get(key)
+            if pending is None or pending[1].done():
                 task = asyncio.create_task(
                     self.months(user_id, provider, months, revision=revision)
                 )
-                self._pending[key] = task
+                self._pending[key] = stamp, task
                 task.add_done_callback(lambda done: self._finish(key, done))
             else:
+                # Joined reads must not make an older response look newer.
+                stamp, task = pending
                 structlog.get_logger().info(
                     "uth.request.join", provider=provider.value, operation="calendar.months"
                 )

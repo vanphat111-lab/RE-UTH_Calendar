@@ -15,9 +15,11 @@ from uth_core.modules.calendar_scan import month_days, moodle_rows
 
 async def portal(conn: AsyncConnection, ext, rows, stamp, day):
     ids = set()
+    observations = []
     for row in rows:
         item = portal_observation(str(ext), row, expected_day=day)
         if item:
+            observations.append(item)
             ids.update(uid for uid in (item.id_uid, item.slot_uid) if uid)
     if not ids:
         return {}
@@ -40,24 +42,32 @@ async def portal(conn: AsyncConnection, ext, rows, stamp, day):
         args,
     )
     stored = {str(r["uid"]): r for r in prior.mappings()}
-    events, updates, duplicates = resolve_portal_events(str(ext), rows, stamp, day, aliases, stored)
-    for _, alias, uid, is_slot, _ in updates:
-        values = dict(ext=ext, uid=uid, alias=alias, slot=is_slot, stamp=stamp)
-        if is_slot:
-            await conn.execute(
-                text("""
-                DELETE FROM calendar_portal_aliases WHERE external_id=:ext AND event_uid=:uid
-                AND is_slot AND alias_uid<>:alias AND observed_at<=:stamp
-            """),
-                values,
-            )
+    events, updates, duplicates = resolve_portal_events(
+        str(ext), observations, stamp, aliases, stored
+    )
+    aliases_to_store = [
+        dict(ext=ext, uid=uid, alias=alias, slot=is_slot, stamp=stamp)
+        for _, alias, uid, is_slot, _ in updates
+    ]
+    slots = [a for a in aliases_to_store if a["slot"]]
+    if slots:
         await conn.execute(
             text("""
-            INSERT INTO calendar_portal_aliases AS a VALUES (:ext,:alias,:uid,:slot,:stamp)
+            DELETE FROM calendar_portal_aliases WHERE external_id=:ext AND event_uid=:uid
+            AND is_slot AND alias_uid<>:alias AND observed_at<=:stamp
+        """),
+            slots,
+        )
+    if aliases_to_store:
+        await conn.execute(
+            text("""
+            INSERT INTO calendar_portal_aliases AS a
+                (external_id,alias_uid,event_uid,is_slot,observed_at)
+            VALUES (:ext,:alias,:uid,:slot,:stamp)
             ON CONFLICT (external_id,alias_uid) DO UPDATE SET observed_at=EXCLUDED.observed_at
             WHERE a.event_uid=EXCLUDED.event_uid AND a.observed_at<EXCLUDED.observed_at
         """),
-            values,
+            aliases_to_store,
         )
     for _, duplicate, keep in duplicates:
         await conn.execute(

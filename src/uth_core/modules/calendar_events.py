@@ -277,13 +277,7 @@ def _with_uid(event, uid):
     }
 
 
-def resolve_portal_events(external_id, rows, observed_at, expected_day, aliases, stored):
-    observations = [
-        found
-        for item in rows
-        if isinstance(item, dict)
-        if (found := portal_observation(external_id, item, expected_day=expected_day)) is not None
-    ]
+def resolve_portal_events(external_id, observations, observed_at, aliases, stored):
     if not observations:
         return {}, [], set()
 
