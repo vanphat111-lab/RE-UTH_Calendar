@@ -22,7 +22,7 @@
 | [calendar](calendar.md) | POST | `/v1/calendar/sync` | Đồng bộ nguồn đang bật | 202 ACCEPTED |
 | [calendar](calendar.md) | DELETE | `/v1/calendar` | Xóa sự kiện và ngắt kết nối | 202 delete_pending |
 | [calendar](calendar.md) | GET | `/v1/calendar/cleanup` | Đọc tiến độ dọn | 200 trạng thái |
-| [donations](donations.md) | POST | `/v1/donations` | amount VND | 200 order_code, amount, payment_url |
+| [donations](donations.md) | POST | `/v1/donations` | amount VND từ 2.000 | 200 order_code, amount, payment_url |
 | [feedback](feedback.md) | POST | `/v1/feedback` | message | 202 gửi tới admin |
 | [system](system.md) | GET | `/v1/system/status` | Kiểm tra kết nối | 200 trạng thái và latency_ms từng nguồn |
 | [retention](retention.md) | POST | `/v1/retention/confirm` | request_id đang chờ | 204 |

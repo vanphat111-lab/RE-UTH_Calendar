@@ -60,7 +60,7 @@ PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app 
 
 ## Backend Core
 
-App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 27/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE, ACK, chín thao tác Calendar và sáu thao tác retention.
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 28/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE, ACK, chín thao tác Calendar, sáu thao tác retention và tạo link donate.
 
 CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
 
@@ -195,6 +195,16 @@ curl -sS -H "Authorization: Bearer ${TOKEN:?}" -H "X-End-User-Id: ${ADMIN_ID:?}"
 ```
 
 Xem [xác nhận hoặc xóa](docs/api/retention.md) và [quản trị](docs/api/admin.md). Lệnh request-all thay toàn bộ yêu cầu hiện hành trong client. Không chạy lệnh này để thử trên dữ liệu thật.
+
+## C13 · Donate qua payOS
+
+Đặt `PAYOS_CLIENT_ID`, `PAYOS_API_KEY` và `PAYOS_CHECKSUM_KEY` trong .env của Core. Thiếu một giá trị, API donate trả 503. Bật `JOBS_ENABLED=true` để theo dõi đơn và cấu hình ADMIN_IDS để nhận thông báo. C13 dùng lại job và delivery của Core. Không cần migration mới.
+
+Chạy `docker compose up -d --build --wait` để cài SDK và nạp cấu hình. Xem [POST /v1/donations](docs/api/donations.md) và [luồng kiểm tra đơn](docs/components/payment.md). Gọi API khi cấu hình khóa thật sẽ tạo đơn payOS thật. Để thử bằng payOS giả lập và PostgreSQL tạm, chạy lệnh sau.
+
+```bash
+PYTEST_ADDOPTS=tests/test_payments.py make test-db
+```
 
 ## Xem log giao tiếp với trường
 
