@@ -13,7 +13,7 @@ async def ready(engine: AsyncEngine, deadline_seconds: float) -> bool:
         async with asyncio.timeout(deadline_seconds), engine.connect() as connection:
             await connection.execute(
                 text(
-                    "SELECT u.spam_windows,d.last_result,c.pending_batch FROM users u CROSS JOIN notification_deliveries d CROSS JOIN calendar_subscriptions c WHERE false"
+                    "SELECT u.spam_windows,d.last_result,c.pending_batch,r.blocked_count FROM users u CROSS JOIN notification_deliveries d CROSS JOIN calendar_subscriptions c CROSS JOIN user_retention r WHERE false"
                 )
             )
     except Exception:

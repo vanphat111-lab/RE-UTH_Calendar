@@ -5,7 +5,7 @@ INSERT INTO calendar_subscriptions (user_id, external_id) VALUES (1, gen_random_
 INSERT INTO caldera_cleanups (external_id) SELECT external_id FROM calendar_subscriptions;
 DO $$
 BEGIN
-    IF (SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version') <> 16 THEN
+    IF (SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version') <> 17 THEN
         RAISE EXCEPTION 'Unexpected table count';
     END IF;
     BEGIN
