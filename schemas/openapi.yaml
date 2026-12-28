@@ -789,6 +789,12 @@ paths:
       summary: amount VND
       parameters:
       - $ref: '#/components/parameters/EndUser'
+      - name: X-End-User-Username
+        in: header
+        required: false
+        schema:
+          type: string
+          maxLength: 128
       responses:
         '200':
           description: order_code, amount, payment_url
@@ -834,7 +840,7 @@ paths:
               properties:
                 amount:
                   type: integer
-                  minimum: 1
+                  minimum: 2000
               required:
               - amount
               additionalProperties: false

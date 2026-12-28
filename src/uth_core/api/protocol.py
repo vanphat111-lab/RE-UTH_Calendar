@@ -17,7 +17,12 @@ def success(request: Request, data: Any) -> dict[str, Any]:
 
 
 def problem(
-    request: Request, status: int, headers: dict[str, str] | None = None, *, code: str | None = None
+    request: Request,
+    status: int,
+    headers: dict[str, str] | None = None,
+    *,
+    code: str | None = None,
+    retryable: bool | None = None,
 ) -> JSONResponse:
     name = HTTPStatus(status).name
     error_code = code or {422: "VALIDATION_ERROR", 429: "RATE_LIMITED"}.get(status, name)
@@ -28,7 +33,9 @@ def problem(
             "status": status,
             "code": error_code,
             "detail": HTTPStatus(status).description,
-            "retryable": status in (429, 502, 503, 504)
+            "retryable": retryable
+            if retryable is not None
+            else status in (429, 502, 503, 504)
             and error_code not in {"UTH_ACCESS_DENIED", "UTH_NOT_CONFIGURED"},
             "trace_id": request.state.trace_id,
         },

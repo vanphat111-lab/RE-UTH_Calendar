@@ -11,6 +11,7 @@ from uth_core.api.v1 import (
     account,
     deadlines,
     delivery,
+    donations,
     notifications,
     retention,
     schedules,
@@ -22,6 +23,7 @@ from uth_core.application.calendar import Calendar
 from uth_core.application.deadlines import Deadlines
 from uth_core.application.delivery import Deliveries
 from uth_core.application.notifications import Reminders
+from uth_core.application.payments import Payments
 from uth_core.application.schedules import Schedules
 from uth_core.application.status import Status
 from uth_core.bootstrap.settings import Settings
@@ -34,11 +36,13 @@ from uth_core.infrastructure.deadlines import PostgresCompletions
 from uth_core.infrastructure.delivery import PostgresDeliveries
 from uth_core.infrastructure.jobs import PostgresJobs
 from uth_core.infrastructure.notifications import PostgresNotifications
+from uth_core.infrastructure.payments import PostgresPayments
 from uth_core.infrastructure.retention import PostgresRetention
 from uth_core.infrastructure.scheduler import Scheduler
 from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
 from uth_core.integrations.caldera import Caldera, CalendarError
+from uth_core.integrations.payos import PayOSGateway
 from uth_core.integrations.uth.calendar import UthCalendar
 from uth_core.integrations.uth.moodle import ORIGINS
 from uth_core.integrations.uth.moodle_transport import MoodleTransport
@@ -46,6 +50,7 @@ from uth_core.integrations.uth.portal import token_expiry
 from uth_core.integrations.uth.status import reachable
 from uth_core.integrations.uth.transport import UthLogin
 from uth_core.integrations.weather import WeatherApi
+from uth_core.modules.payments import CHECK
 from uth_core.modules.sessions import Provider, Sessions
 
 
@@ -149,6 +154,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 app.state.scheduler = scheduler
                 app.state.jobs = scheduler.worker
+                app.state.payments = None
+                if config.payos_client_id and config.payos_api_key and config.payos_checksum_key:
+                    payments = Payments(
+                        PayOSGateway(
+                            http,
+                            config.payos_client_id.get_secret_value(),
+                            config.payos_api_key.get_secret_value(),
+                            config.payos_checksum_key.get_secret_value(),
+                        ),
+                        PostgresPayments(engine, jobs, outbox),
+                        config.admin_ids,
+                        scheduler.worker.wake.set,
+                        app.state.deliveries.notify,
+                    )
+                    app.state.payments = payments
+                    scheduler.worker.handlers[CHECK] = payments.check
                 workers = []
                 if config.jobs_enabled:
                     scheduler.start()
@@ -184,4 +205,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(delivery.router)
     app.include_router(notifications.router)
     app.include_router(retention.router)
+    app.include_router(donations.router)
     return app
