@@ -50,6 +50,8 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:8080/openapi.json |
             jq -e '.paths | .["/v1/schedules/day"].get and .["/v1/schedules/week"].get and .["/v1/system/status"].get
               and .["/v1/deadlines"].get and .["/v1/deadlines/{source}/{id}"].patch
+              and .["/v1/notifications/settings"].get and .["/v1/notifications/settings"].patch
+              and .["/v1/notifications/schedules/mute"].put
               and .["/v1/events/stream"].get and .["/v1/deliveries/{id}/result"].put'
           for attempt in {1..15}; do
             completed=$(docker compose exec -T db psql -U uth -d uth -Atc \
