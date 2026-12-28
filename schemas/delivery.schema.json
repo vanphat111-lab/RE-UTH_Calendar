@@ -121,6 +121,16 @@
       ],
       "additionalProperties": false
     },
+    "payment.closed": {
+      "type": "object",
+      "properties": {
+        "order_code": {"type": "string"},
+        "amount": {"type": "integer"},
+        "status": {"enum": ["CANCELLED", "EXPIRED", "TIMED_OUT"]}
+      },
+      "required": ["order_code", "amount", "status"],
+      "additionalProperties": false
+    },
     "retention.requested": {
       "type": "object",
       "properties": {

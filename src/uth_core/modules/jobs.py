@@ -1,7 +1,7 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
 
@@ -41,7 +41,7 @@ class PermanentFailure(Exception):
     """The job cannot succeed by retrying."""
 
 
-type Handler = Callable[[Claim], Awaitable[None]]
+type Handler = Callable[[Claim], Awaitable[Literal["persisted"] | None]]
 
 
 class JobStore(Protocol):

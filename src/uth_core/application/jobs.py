@@ -42,7 +42,9 @@ class Worker:
             retry = False
             try:
                 async with asyncio.timeout(self.lease_seconds * 0.8):
-                    await self.handlers[job.kind](job)
+                    # Some handlers commit a new job state atomically with deliveries.
+                    if await self.handlers[job.kind](job) == "persisted":
+                        return
             except Exception as exc:
                 error = type(exc).__name__
                 retry = not isinstance(exc, PermanentFailure)

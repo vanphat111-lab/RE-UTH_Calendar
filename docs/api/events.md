@@ -7,6 +7,7 @@
 | schedule.reminder | date, classes theo lịch ngày, allow_mute | Có |
 | deadline.reminder | source, start_date, days, items theo deadline | Có |
 | payment.confirmed | order_code, amount | Có |
+| payment.closed | order_code, amount, status gồm CANCELLED, EXPIRED hoặc TIMED_OUT | Có |
 | retention.requested | request_id, requested_at, expires_at=null khi chưa giao | Có |
 | admin.broadcast | content | Có |
 | admin.feedback | message và tham chiếu người gửi cần thiết | Có |
