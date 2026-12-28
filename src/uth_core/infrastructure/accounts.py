@@ -7,11 +7,23 @@ from uth_core.infrastructure.sessions import Cipher
 from uth_core.modules.sessions import Credentials, Session, SessionError
 
 
-async def _replace_user(conn: AsyncConnection, user_id: int) -> int:
+async def _replace_user(conn: AsyncConnection, user_id: int, pause_calendar: bool = False) -> int:
     """Preserve the caller's spam state, never its old personal data."""
     params = {"uid": user_id}
-    if await conn.scalar(text("SELECT 1 FROM calendar_subscriptions WHERE user_id=:uid"), params):
-        raise SessionError("CALENDAR_LINKED")
+    ext = await conn.scalar(
+        text("SELECT external_id FROM calendar_subscriptions WHERE user_id=:uid FOR UPDATE"), params
+    )
+    if ext:
+        if not pause_calendar:
+            raise SessionError("CALENDAR_LINKED")
+        # Preserve a previously confirmed full cleanup. A replacement alone only pauses.
+        await conn.execute(
+            text("""
+            INSERT INTO caldera_cleanups(external_id,action) VALUES (:ext,'PAUSE')
+            ON CONFLICT(external_id) DO NOTHING
+        """),
+            dict(ext=ext),
+        )
     await conn.execute(
         text("""
         DELETE FROM notification_deliveries d USING users u
@@ -55,9 +67,12 @@ async def _replace_user(conn: AsyncConnection, user_id: int) -> int:
 
 
 class PostgresAccounts:
-    def __init__(self, engine: AsyncEngine, cipher: Cipher | None) -> None:
+    def __init__(
+        self, engine: AsyncEngine, cipher: Cipher | None, *, pause_calendar: bool = False
+    ) -> None:
         self.engine = engine
         self.cipher = cipher
+        self.pause_calendar = pause_calendar
 
     async def revision(self, user_id: int) -> datetime | None:
         async with self.engine.connect() as conn:
@@ -97,7 +112,7 @@ class PostgresAccounts:
                 and self.cipher.decrypt(old.username_encrypted).casefold()
                 != credentials.username.casefold()
             ):
-                user_id = await _replace_user(conn, user_id)
+                user_id = await _replace_user(conn, user_id, self.pause_calendar)
                 params = {"uid": user_id}
             if not session.valid():
                 raise SessionError("INVALID_PORTAL_TOKEN")
