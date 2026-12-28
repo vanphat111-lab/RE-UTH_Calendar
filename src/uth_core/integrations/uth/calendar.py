@@ -3,7 +3,7 @@
 import asyncio
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 
 import httpx
@@ -41,9 +41,22 @@ type MonthKey = tuple[int, datetime, Provider, tuple[date, ...]]
 
 class UthCalendar:
     def __init__(self, sessions: Sessions, transport: UthLogin) -> None:
+        self.observe: Callable[..., Awaitable[None]] | None = None
         self.sessions = sessions
         self.transport = transport
         self._pending: dict[MonthKey, asyncio.Task[Rows]] = {}
+
+    async def _observe(
+        self, uid: int, scope: str, periods: list[date], rows: Rows, stamp: datetime
+    ) -> None:
+        if not self.observe:
+            return
+        try:
+            async with asyncio.timeout(2):
+                await self.observe(uid, scope, periods, rows, stamp)
+        except Exception as exc:
+            # A sync failure must never turn a successful school read into an error.
+            structlog.get_logger().warning("calendar.observe_failed", error_type=type(exc).__name__)
 
     async def close(self) -> None:
         tasks = list(self._pending.values())
@@ -106,9 +119,13 @@ class UthCalendar:
                 raise SessionError("INVALID_PORTAL_RESPONSE")
             return rows_from(data.get("body"))
 
-        return await self._read(user_id, Provider.PORTAL, f"schedule.{scope.name.lower()}", fetch)
+        stamp = datetime.now(UTC)
+        rows = await self._read(user_id, Provider.PORTAL, f"schedule.{scope.name.lower()}", fetch)
+        await self._observe(user_id, "portal_" + scope.name.lower(), [target], rows, stamp)
+        return rows
 
     async def week(self, user_id: int, target: date) -> Rows:
+        stamp = datetime.now(UTC)
         rows = await self.schedule(user_id, target, Scope.WEEK)
         missing: dict[date, Rows] = defaultdict(list)
         monday = target - timedelta(days=target.weekday())
@@ -133,6 +150,8 @@ class UthCalendar:
                 }
                 if len(starts) == 1:
                     row["tuGio"] = starts.pop()
+        if missing:
+            await self._observe(user_id, "portal_week", [monday], rows, stamp)
         return rows
 
     async def months(
@@ -150,7 +169,10 @@ class UthCalendar:
         async def fetch(http: httpx.AsyncClient, session: Session) -> Rows:
             return await moodle.request_calendar(http, session, payload)
 
-        return await self._read(user_id, provider, "calendar.months", fetch, revision=revision)
+        stamp = datetime.now(UTC)
+        rows = await self._read(user_id, provider, "calendar.months", fetch, revision=revision)
+        await self._observe(user_id, provider.value, months, rows, stamp)
+        return rows
 
     async def deadlines(
         self,
@@ -161,6 +183,7 @@ class UthCalendar:
         *,
         revision: datetime | None = None,
     ) -> Rows:
+        stamp = datetime.now(UTC)
         months, first, last = moodle.prepare_window(start, days)
         if revision is None:
             data = await self.months(user_id, provider, months)
@@ -179,4 +202,7 @@ class UthCalendar:
                     "uth.request.join", provider=provider.value, operation="calendar.months"
                 )
             data = await asyncio.shield(task)
-        return moodle.deadline_events(data, first, last)
+        events = moodle.deadline_events(data, first, last)
+        if events:
+            await self._observe(user_id, provider.value, [], events, stamp)
+        return events
