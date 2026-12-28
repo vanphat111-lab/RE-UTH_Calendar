@@ -52,6 +52,10 @@ jobs:
               and .["/v1/deadlines"].get and .["/v1/deadlines/{source}/{id}"].patch
               and .["/v1/notifications/settings"].get and .["/v1/notifications/settings"].patch
               and .["/v1/notifications/schedules/mute"].put
+              and .["/v1/calendar"].get and .["/v1/calendar"].delete and .["/v1/calendar/sources"].patch
+              and .["/v1/calendar/connect/{provider}"].post and .["/v1/calendar/accounts"].get
+              and .["/v1/calendar/accounts/{id}/calendars"].get and .["/v1/calendar/destinations/{id}"].put
+              and .["/v1/calendar/sync"].post and .["/v1/calendar/cleanup"].get
               and .["/v1/events/stream"].get and .["/v1/deliveries/{id}/result"].put'
           for attempt in {1..15}; do
             completed=$(docker compose exec -T db psql -U uth -d uth -Atc \

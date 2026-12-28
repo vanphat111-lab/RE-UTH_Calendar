@@ -16,6 +16,7 @@ Nguồn chuyển đổi **ics_subscriptions**.
 | `last_error` | TEXT | Có | — |
 | `retry_at` | TIMESTAMPTZ | Có | — |
 | `failures` | INTEGER | Không | 0 |
+| `pending_batch` | JSONB | Có | — |
 
 **Khóa chính** — user_id, UNIQUE(external_id) là ràng buộc riêng
 

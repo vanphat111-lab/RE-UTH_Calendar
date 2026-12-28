@@ -36,7 +36,7 @@ PUT nhận JSON có đúng hai trường username và password không rỗng. MS
 |---|---|---|
 | 401 | UNAUTHORIZED | Kiểm tra Bearer của client |
 | 409 | ACCOUNT_CHANGED | Đọc lại trạng thái trước khi quyết định gửi lại |
-| 409 | CALENDAR_LINKED | Chưa cho đổi MSSV khi còn subscription, chờ C11 hỗ trợ ngắt đồng bộ an toàn |
+| 409 | CALENDAR_LINKED | Cần cấu hình Caldera để tạm dừng lịch cũ khi đổi MSSV |
 | 422 | VALIDATION_ERROR, INVALID_CREDENTIALS | Kiểm tra payload hoặc thông tin trường |
 | 422 | OTP_REQUIRED, VERIFICATION_REQUIRED | Cần xác minh tại trường. Core chưa có giao diện xác minh |
 | 429 | RATE_LIMITED, UTH_RATE_LIMITED | Chờ theo Retry-After |

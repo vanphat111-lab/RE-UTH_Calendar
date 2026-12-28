@@ -15,7 +15,7 @@
 | Phạm vi | Phương án và điều kiện nghiệm thu |
 |---|---|
 | SSE | Một stream sống trên mỗi client, trả 409 cho kết nối trùng. Lưu tiến độ từng phần theo delivery_id và số thứ tự. Retry ACK trước khi gửi lại. Đo thời gian gửi để chọn lease. Vẫn có thể trùng nếu crash trước khi lưu kết quả. |
-| Caldera | Lưu batch bất biến trong background_jobs với digest, UUID và danh sách UID/version. calendar_events giữ trạng thái hiện tại. Mỗi version chỉ thuộc một batch đang chờ. Mất phản hồi thì gửi lại đúng batch. last_synced_at biểu thị Caldera đã nhận. |
+| Caldera | C11 lưu batch trong calendar_subscriptions.pending_batch, tính digest từ danh sách thay đổi đã sắp xếp theo UID. calendar_events giữ trạng thái hiện tại. Mỗi version chỉ thuộc một batch đang chờ. Mất phản hồi thì gửi lại đúng batch. last_synced_at biểu thị Caldera đã nhận. |
 | REST | Viết OpenAPI cho 34 operation. Bọc JSON thành công bằng data và meta, ví dụ nghiệp vụ là phần data. Tách 204, SSE và Problem Details. Một Moodle lỗi trả 200 kèm kết quả từng nguồn, cả hai lỗi tạm thời trả 503. |
 | Scheduler | Chỉ claim khi còn slot. Giới hạn 4 scan mới mỗi tick và 3 scan đồng thời. Bỏ qua nhắc lịch đã hết hạn, gộp lượt quét bị lỡ. Mô phỏng restart lúc 19h thứ Hai, đo p95 tương tác, tuổi job lâu nhất, pool DB và số 429. |
 | Phiên và spam | Gộp refresh theo users.id và provider. Giới hạn cache, nạp phiên theo nhu cầu. Đối chiếu cửa sổ spam cũ trước khi quyết định lưu counter vào DB. |

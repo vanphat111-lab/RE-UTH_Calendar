@@ -50,7 +50,7 @@ curl -f http://127.0.0.1:8080/readyz
 docker compose down
 ```
 
-Compose chờ PostgreSQL, chạy migration một lần rồi khởi động Core. Volume pgdata giữ dữ liệu sau khi dừng. /healthz chỉ kiểm tra tiến trình, /readyz cần truy vấn được users.spam_windows và notification_deliveries.last_result. Xem API tại http://127.0.0.1:8080/docs.
+Compose chờ PostgreSQL, chạy migration một lần rồi khởi động Core. Volume pgdata giữ dữ liệu sau khi dừng. /healthz chỉ kiểm tra tiến trình, /readyz cần truy vấn được users.spam_windows, notification_deliveries.last_result và calendar_subscriptions.pending_batch. Xem API tại http://127.0.0.1:8080/docs.
 
 Chạy ngoài Docker sau khi nâng schema trên DB dev bằng lệnh sau.
 
@@ -60,7 +60,7 @@ PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app 
 
 ## Backend Core
 
-App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 12/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE và ACK.
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 21/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE, ACK và chín thao tác Calendar.
 
 CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
 
@@ -71,7 +71,7 @@ CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS �
 | active_user | Thao tác người dùng có giới hạn, trả users.id hoặc 429 |
 | admin | Đối chiếu cặp client và user với cấu hình, không yêu cầu admin đã đăng ký |
 
-Migration 0002 thêm spam_windows. Migration 0003 thêm last_result và index hết hạn delivery. Khi nâng từ baseline cần chạy lại alembic upgrade head trước khi Core sẵn sàng.
+Migration 0002 thêm spam_windows. Migration 0003 thêm last_result và index hết hạn delivery. Migration 0004 thêm pending_batch và phân biệt PAUSE với DELETE. Khi nâng từ baseline cần chạy lại alembic upgrade head trước khi Core sẵn sàng.
 
 ## Image phát hành trên GHCR
 
@@ -167,6 +167,21 @@ curl -i "${headers[@]}" -X PUT "$BASE/schedules/mute" \
 ```
 
 Xem [quy tắc thông báo](docs/components/notification.md) và [hợp đồng API](docs/api/notifications.md). Chạy `PYTEST_ADDOPTS=tests/test_notifications.py make test-db` để thử bằng dữ liệu giả.
+
+## C11 · Calendar và Caldera Lite
+
+Đặt `CALDERA_API_URL` là URL gốc Core truy cập được, bỏ phần /v1. Đặt `CALDERA_API_KEY` bằng khóa ứng dụng Caldera. Google và Microsoft cần thêm `CALDERA_REDIRECT_URI` trỏ về frontend sau OAuth. Dùng HTTPS khi đi qua mạng ngoài. Không đặt mật khẩu iCloud trong .env. Core chạy được khi chưa cấu hình Caldera.
+
+Chạy `docker compose up -d --build --wait` để nâng lên migration 0004. Đặt TOKEN và END_USER_ID của tài khoản UTH đã liên kết rồi thử trong Bash.
+
+```bash
+BASE=http://127.0.0.1:8080/v1
+headers=(-H "Authorization: Bearer ${TOKEN:?}" -H "X-End-User-Id: ${END_USER_ID:?}" -H 'Content-Type: application/json')
+curl -sS "${headers[@]}" "$BASE/calendar"
+curl -sS "${headers[@]}" -X POST "$BASE/calendar/connect/google"
+```
+
+Mở URL nhận được và cấp quyền. Tiếp tục theo [hướng dẫn chọn lịch và bật nguồn](docs/api/calendar.md). Sau khi bật, mỗi lần tra lịch hoặc deadline đều có thể cập nhật Calendar. JOBS_ENABLED=true bật worker gửi batch và quét nền. Việc ghi nhận từ API vẫn chạy khi tắt worker. Chạy `PYTEST_ADDOPTS=tests/test_calendar.py make test-db` để kiểm tra bằng HTTP giả lập.
 
 ## Xem log giao tiếp với trường
 

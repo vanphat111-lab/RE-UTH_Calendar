@@ -22,4 +22,4 @@ Một APScheduler trong Core, timezone Asia/Ho_Chi_Minh. Giữ mốc cũ trừ m
 | 03:00 | Dọn dấu hoàn thành hết hạn |
 | Theo run_at hoặc next_attempt_at | Kiểm tra PayOS, retry job và giao tin |
 
-Quét Portal nhìn trước 30 ngày từ hôm sau. Deadline gần 14 ngày, đầy đủ 90 ngày theo nhóm quét cũ. Giữ kiểm tra coverage và độ mới, giới hạn gốc 4 scan mỗi tick và lease 4 phút. Tick mỗi phút không có nghĩa gọi trường cho mọi user mỗi phút. Chống chạy chồng theo khóa người dùng, nguồn và khung giờ. Chính sách chạy bù quét Calendar sẽ chốt ở C11.
+Quét Portal nhìn trước 30 ngày từ hôm sau. Deadline gần 14 ngày, đầy đủ 90 ngày theo nhóm quét cũ. Giữ kiểm tra coverage và độ mới, giới hạn gốc 4 scan mỗi tick và lease 4 phút. Tick mỗi phút không có nghĩa gọi trường cho mọi user mỗi phút. Chống chạy chồng theo khóa người dùng, nguồn và khung giờ. Job đến hạn được quét ở khung tiếp theo. Yêu cầu thủ công chờ qua giờ bảo trì.
