@@ -1,9 +1,11 @@
 import json
+from collections.abc import Awaitable, Callable
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from uth_core.infrastructure.lifecycle import remove_user
 from uth_core.modules.delivery import (
     LEASE_SECONDS,
     MAX_ATTEMPTS,
@@ -13,10 +15,14 @@ from uth_core.modules.delivery import (
     Outcome,
     retry_delay,
 )
+from uth_core.modules.retention import REQUEST, blocked_delay, delivery_time
 
 
 class PostgresDeliveries:
-    def __init__(self, engine: AsyncEngine) -> None:
+    def __init__(
+        self, engine: AsyncEngine, evict: Callable[[int], Awaitable[None]] | None = None
+    ) -> None:
+        self.evict = evict
         self.engine = engine
 
     async def insert(self, conn: AsyncConnection, delivery: Delivery) -> UUID | None:
@@ -73,6 +79,12 @@ class PostgresDeliveries:
                       AND ((status IN ('PENDING','RETRY_WAIT')
                             AND (next_attempt_at IS NULL OR next_attempt_at<=now()))
                            OR (status='IN_FLIGHT' AND lease_until<=now()))
+                      AND (event_type<>'retention.requested' OR EXISTS (
+                          SELECT FROM users u JOIN user_retention r ON r.user_id=u.id
+                          WHERE u.client_id=notification_deliveries.client_id
+                            AND u.external_id=notification_deliveries.recipient_id
+                            AND r.request_id::text=payload->>'request_id' AND r.delivered_at IS NULL
+                      ))
                       AND (event_type NOT IN ('schedule.reminder','deadline.reminder') OR EXISTS (
                           SELECT 1 FROM users u
                           JOIN school_accounts a ON a.user_id=u.id
@@ -123,18 +135,39 @@ class PostgresDeliveries:
         )
 
     async def acknowledge(self, client: str, delivery_id: UUID, result: dict) -> Outcome:
+        deleted = None
+        params = dict(client=client, id=delivery_id)
         async with self.engine.begin() as conn:
+            # Use the same lock order as confirm, request-all, cleanup and account replacement.
+            uid = await conn.scalar(
+                text("""
+                SELECT u.id FROM users u JOIN notification_deliveries d
+                  ON d.client_id=u.client_id AND d.recipient_id=u.external_id
+                WHERE d.id=:id AND d.client_id=:client AND d.event_type='retention.requested'
+                FOR UPDATE OF u
+            """),
+                params,
+            )
             row = (
                 await conn.execute(
                     text("""
-                SELECT status,attempt_id,attempts,last_result,expires_at
+                SELECT event_type,payload,status,attempt_id,attempts,last_result,expires_at
                 FROM notification_deliveries WHERE client_id=:client AND id=:id FOR UPDATE
             """),
                     dict(client=client, id=delivery_id),
                 )
             ).one_or_none()
             if row is None:
-                return "missing"
+                receipt = await conn.scalar(
+                    text("""
+                    SELECT result FROM retention_receipts WHERE delivery_id=:id AND client_id=:client
+                      AND expires_at>now()
+                """),
+                    params,
+                )
+                if receipt is None:
+                    return "missing"
+                return "duplicate" if receipt == result else "conflict"
             if str(row.attempt_id) != result["attempt_id"]:
                 return "conflict"
             if row.last_result is not None:
@@ -158,21 +191,72 @@ class PostgresDeliveries:
             elif result["status"] == "RETRYABLE_FAILURE" and row.attempts < MAX_ATTEMPTS:
                 delay = retry_delay(row.attempts, error.get("retry_after", 0))
                 status = "RETRY_WAIT"
-            await conn.execute(
-                text("""
+            delivered = now if status == "DELIVERED" else None
+            if row.event_type == REQUEST:
+                current = (
+                    await conn.execute(
+                        text("""
+                    SELECT requested_at,blocked_count FROM user_retention
+                    WHERE user_id=:uid AND request_id::text=:request AND delivered_at IS NULL FOR UPDATE
+                """),
+                        dict(uid=uid, request=row.payload["request_id"]),
+                    )
+                ).one_or_none()
+                if not current:
+                    return "conflict"
+                if delivered:
+                    delivered = delivery_time(result, current.requested_at, now)
+                    if delivered is None:
+                        return "conflict"
+                    await conn.execute(
+                        text("""
+                        UPDATE user_retention SET delivered_at=:stamp,expires_at=CAST(:stamp AS timestamptz)+interval '48 hours',
+                            blocked_count=0 WHERE user_id=:uid
+                    """),
+                        dict(uid=uid, stamp=delivered),
+                    )
+                elif result["status"] == "RETRYABLE_FAILURE" and error.get("code") == "BOT_BLOCKED":
+                    if current.blocked_count == 2:
+                        await conn.execute(
+                            text("""
+                            INSERT INTO retention_receipts(delivery_id,client_id,result)
+                            VALUES (:id,:client,CAST(:result AS jsonb))
+                        """),
+                            dict(**params, result=json.dumps(result)),
+                        )
+                        await remove_user(conn, uid, "BOT_BLOCKED")
+                        deleted = uid
+                    else:
+                        await conn.execute(
+                            text("""
+                            UPDATE user_retention SET blocked_count=blocked_count+1 WHERE user_id=:uid
+                        """),
+                            dict(uid=uid),
+                        )
+                        if delay is not None:
+                            delay = blocked_delay(
+                                current.blocked_count, error.get("retry_after", 0)
+                            )
+            elif "delivered_at" in result:
+                return "conflict"
+            if deleted is None:
+                await conn.execute(
+                    text("""
                 UPDATE notification_deliveries
                 SET status=:status,lease_until=NULL,last_result=CAST(:result AS jsonb),
                     last_error=:error,delivered_at=:delivered,
                     next_attempt_at=clock_timestamp()+make_interval(secs=>:delay)
                 WHERE id=:id
             """),
-                dict(
-                    status=status,
-                    result=json.dumps(result),
-                    error=error.get("code"),
-                    delivered=now if status == "DELIVERED" else None,
-                    delay=delay,
-                    id=delivery_id,
-                ),
-            )
-            return "accepted"
+                    dict(
+                        status=status,
+                        result=json.dumps(result),
+                        error=error.get("code"),
+                        delivered=delivered,
+                        delay=delay,
+                        id=delivery_id,
+                    ),
+                )
+        if deleted is not None and self.evict:
+            await self.evict(deleted)
+        return "accepted"

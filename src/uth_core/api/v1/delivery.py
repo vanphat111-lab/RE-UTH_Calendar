@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from uth_core.api.v1.dependencies import client_id
 from uth_core.application.delivery import Deliveries
@@ -17,6 +17,14 @@ class Delivered(BaseModel):
     model_config = ConfigDict(extra="forbid")
     attempt_id: UUID
     status: Literal["DELIVERED"]
+    delivered_at: AwareDatetime | None = None
+
+    @field_validator("delivered_at", mode="before")
+    @classmethod
+    def timestamp(cls, value):
+        if not isinstance(value, str) or "T" not in value:
+            raise ValueError("Expected a timestamp with timezone")
+        return value
 
 
 class FailureDetail(BaseModel):
