@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     jobs_enabled: bool = True
     weather_api_key: SecretStr | None = None
+    payos_client_id: SecretStr | None = None
+    payos_api_key: SecretStr | None = None
+    payos_checksum_key: SecretStr | None = None
     caldera_api_url: str = ""
     caldera_api_key: SecretStr | None = None
     caldera_redirect_uri: str = ""

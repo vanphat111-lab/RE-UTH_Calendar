@@ -33,6 +33,7 @@ def safe_fields(logger: Any, method: str, fields: structlog.typing.EventDict) ->
 
 def configure(level: str) -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("payos").setLevel(logging.WARNING)
     structlog.configure(
         wrapper_class=structlog.make_filtering_bound_logger(logging.getLevelName(level)),
         processors=[

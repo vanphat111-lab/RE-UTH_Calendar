@@ -15,6 +15,7 @@ dependencies = [
     "curl-cffi==0.15.0",
     "jsonschema>=4.23,<5",
     "apscheduler>=3.11,<4",
+    "payos==1.1.1",
 ]
 
 [dependency-groups]

@@ -761,6 +761,20 @@ wheels = [
 ]
 
 [[package]]
+name = "payos"
+version = "1.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4f/37/d6209e6e55e51f321eb4df2fd1a8a47cdf6b6b5ac832351aa58479330bb3/payos-1.1.1.tar.gz", hash = "sha256:e9173d55d2645d53237ec868438aab36f2dc2ec08da8b906ff9d6c57d2b325a4", size = 36566, upload-time = "2026-11-12T07:28:50.451Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/97/a6/32833913c0977c26e5b492955e0bb647166d1e8f72042ec2ccfce8e1147e/payos-1.1.1-py3-none-any.whl", hash = "sha256:b3244ea34e9fd270483efcc51eec984dabb68334685fa3abf0c0635292658499", size = 56827, upload-time = "2026-11-12T07:28:49.218Z" },
+]
+
+[[package]]
 name = "pluggy"
 version = "1.7.0"
 source = { registry = "https://pypi.org/simple" }
@@ -989,6 +1003,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "jsonschema" },
+    { name = "payos" },
     { name = "pydantic-settings" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "structlog" },
@@ -1019,6 +1034,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.168.4" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "jsonschema", specifier = ">=4.23,<5" },
+    { name = "payos", specifier = "==1.1.1" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<3" },
     { name = "structlog", specifier = ">=26.1.0" },
