@@ -6,15 +6,17 @@ import httpx
 from fastapi import FastAPI
 
 from uth_core.api import health, protocol
-from uth_core.api.v1 import account, deadlines, schedules, system
+from uth_core.api.v1 import account, deadlines, delivery, schedules, system
 from uth_core.application.accounts import Accounts
 from uth_core.application.deadlines import Deadlines
+from uth_core.application.delivery import Deliveries
 from uth_core.application.schedules import Schedules
 from uth_core.application.status import Status
 from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
 from uth_core.infrastructure.accounts import PostgresAccounts
 from uth_core.infrastructure.deadlines import PostgresCompletions
+from uth_core.infrastructure.delivery import PostgresDeliveries
 from uth_core.infrastructure.jobs import PostgresJobs
 from uth_core.infrastructure.scheduler import Scheduler
 from uth_core.infrastructure.sessions import Cipher, PostgresSessions
@@ -81,7 +83,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     thnn=partial(reachable, thnn, Provider.THNN),
                     database=partial(database.ready, engine, config.ready_timeout),
                 )
-                scheduler = Scheduler(PostgresJobs(engine), app.state.deadlines.cleanup, weather)
+                outbox = PostgresDeliveries(engine)
+                app.state.deliveries = Deliveries(outbox)
+                scheduler = Scheduler(
+                    PostgresJobs(engine),
+                    app.state.deadlines.cleanup,
+                    weather,
+                    expire_deliveries=outbox.expire,
+                )
                 app.state.scheduler = scheduler
                 app.state.jobs = scheduler.worker
                 if config.jobs_enabled:
@@ -106,4 +115,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(schedules.router)
     app.include_router(deadlines.router)
     app.include_router(system.router)
+    app.include_router(delivery.router)
     return app

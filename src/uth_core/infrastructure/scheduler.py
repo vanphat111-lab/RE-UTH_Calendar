@@ -28,7 +28,10 @@ class Scheduler:
         cleanup: Callable[[datetime], Awaitable[int]],
         weather: WeatherApi,
         clock: Callable[[], datetime] = utc_now,
+        *,
+        expire_deliveries: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
+        self.expire_deliveries = expire_deliveries
         self.clock = clock
         self.weather = weather
         self.cleanup = cleanup
@@ -73,6 +76,8 @@ class Scheduler:
     async def _safe_tick(self) -> None:
         try:
             await self.tick()
+            if self.expire_deliveries:
+                await self.expire_deliveries()
         except Exception as exc:
             structlog.get_logger().error("scheduler.failed", error_type=type(exc).__name__)
 
