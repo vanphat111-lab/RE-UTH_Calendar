@@ -16,8 +16,8 @@ UserId = Annotated[int, Depends(active_user)]
 
 class Changes(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"minProperties": 1})
-    schedule_enabled: StrictBool = False
-    deadline_enabled: StrictBool = False
+    schedule_enabled: StrictBool = Field(default_factory=bool)
+    deadline_enabled: StrictBool = Field(default_factory=bool)
 
     @model_validator(mode="after")
     def nonempty(self):

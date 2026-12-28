@@ -83,8 +83,23 @@ class Deadlines:
             self._fetch(uid, "course", start, days, revision),
             self._fetch(uid, "thnn", start, days, revision),
         )
+        await self._observe(uid, revision, [("course", course), ("thnn", thnn)])
+        return Results(course, thnn)
+
+    async def read_source(
+        self, uid: int, source: Source, start: datetime, days: int
+    ) -> Success | Failure:
+        revision = await self.accounts.status(uid)
+        if revision is None:
+            raise SessionError("ACCOUNT_NOT_LINKED")
+        result = await self._fetch(uid, source, start, days, revision)
+        await self._observe(uid, revision, [(source, result)])
+        return result
+
+    async def _observe(
+        self, uid: int, revision: datetime, pairs: list[tuple[Source, Success | Failure]]
+    ) -> None:
         due: dict[Key, datetime] = {}
-        pairs: list[tuple[Source, Success | Failure]] = [("course", course), ("thnn", thnn)]
         for source, result in pairs:
             if isinstance(result, Success):
                 for item in result.items:
@@ -96,7 +111,6 @@ class Deadlines:
                     replace(item, completed=True) if (source, item.id) in marked else item
                     for item in result.items
                 ]
-        return Results(course, thnn)
 
     async def mark(self, uid: int, key: Key, completed: bool) -> None:
         await self.store.mark(uid, key, completed)

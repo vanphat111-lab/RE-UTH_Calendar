@@ -7,8 +7,10 @@ import structlog
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from uth_core.application.jobs import Worker
+from uth_core.application.notifications import Reminders
 from uth_core.integrations.weather import COORDINATES, WeatherApi
 from uth_core.modules.jobs import Claim, Job, JobStore, PermanentFailure
+from uth_core.modules.notifications import REMINDER
 
 LOCAL = ZoneInfo("Asia/Ho_Chi_Minh")
 CLEANUP = "deadlines.cleanup"
@@ -29,6 +31,7 @@ class Scheduler:
         weather: WeatherApi,
         clock: Callable[[], datetime] = utc_now,
         *,
+        reminders: Reminders | None = None,
         expire_deliveries: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.expire_deliveries = expire_deliveries
@@ -36,6 +39,9 @@ class Scheduler:
         self.weather = weather
         self.cleanup = cleanup
         self.worker = Worker(store, {CLEANUP: self._cleanup, WEATHER: self._refresh})
+        self.reminders = reminders
+        if reminders:
+            self.worker.handlers[REMINDER] = reminders.prepare
         self.cron = AsyncIOScheduler(timezone=LOCAL)
         self.boot = uuid4().hex
         self.last_cleanup: datetime | None = None
@@ -60,6 +66,9 @@ class Scheduler:
         if self.last_cleanup != cleanup:
             await self.worker.enqueue(Job(CLEANUP, f"{CLEANUP}:{cleanup.date()}", cleanup))
             self.last_cleanup = cleanup
+
+        if self.reminders and await self.reminders.plan(now):
+            self.worker.wake.set()
 
         if not self.weather.key or self.last_weather == hour:
             return

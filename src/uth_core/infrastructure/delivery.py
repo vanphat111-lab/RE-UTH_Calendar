@@ -73,6 +73,18 @@ class PostgresDeliveries:
                       AND ((status IN ('PENDING','RETRY_WAIT')
                             AND (next_attempt_at IS NULL OR next_attempt_at<=now()))
                            OR (status='IN_FLIGHT' AND lease_until<=now()))
+                      AND (event_type NOT IN ('schedule.reminder','deadline.reminder') OR EXISTS (
+                          SELECT 1 FROM users u
+                          JOIN school_accounts a ON a.user_id=u.id
+                          JOIN user_preferences p ON p.user_id=u.id
+                          WHERE u.client_id=notification_deliveries.client_id
+                            AND u.external_id=notification_deliveries.recipient_id
+                            AND (u.banned_until IS NULL OR u.banned_until<=now())
+                            AND CASE WHEN event_type='schedule.reminder'
+                                THEN p.schedule_notifications AND
+                                    to_char(p.schedule_muted_date,'YYYY-MM-DD') IS DISTINCT FROM payload->>'date'
+                                ELSE p.deadline_notifications END
+                      ))
                       AND (SELECT count(*) FROM notification_deliveries
                            WHERE client_id=:client AND status='IN_FLIGHT'
                              AND lease_until>now() AND (expires_at IS NULL OR expires_at>now())) < :capacity

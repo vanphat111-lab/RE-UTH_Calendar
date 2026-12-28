@@ -10,6 +10,7 @@ from uth_core.api.v1 import account, deadlines, delivery, notifications, schedul
 from uth_core.application.accounts import Accounts
 from uth_core.application.deadlines import Deadlines
 from uth_core.application.delivery import Deliveries
+from uth_core.application.notifications import Reminders
 from uth_core.application.schedules import Schedules
 from uth_core.application.status import Status
 from uth_core.bootstrap.settings import Settings
@@ -41,7 +42,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = database.create_database(config.database_url.get_secret_value())
         app.state.engine = engine
         app.state.users = PostgresUsers(engine)
-        app.state.preferences = PostgresNotifications(engine)
         try:
             async with (
                 httpx.AsyncClient(timeout=10, trust_env=False) as http,
@@ -87,10 +87,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 outbox = PostgresDeliveries(engine)
                 app.state.deliveries = Deliveries(outbox)
+                app.state.preferences = PostgresNotifications(
+                    engine, list(config.client_tokens), outbox
+                )
                 scheduler = Scheduler(
                     PostgresJobs(engine),
                     app.state.deadlines.cleanup,
                     weather,
+                    reminders=Reminders(
+                        app.state.preferences,
+                        app.state.schedules,
+                        app.state.deadlines,
+                        app.state.deliveries.notify,
+                    )
+                    if calendar
+                    else None,
                     expire_deliveries=outbox.expire,
                 )
                 app.state.scheduler = scheduler
