@@ -1,4 +1,4 @@
-# PostgreSQL và 16 bảng đích
+# PostgreSQL và 17 bảng đích
 
 [← Mục lục](../README.md) · uthCalendar / Database
 
@@ -29,6 +29,7 @@ Delivery định tuyến theo cặp client và recipient, có cả admin ngoài 
 | [school_sessions](school_sessions.md) | Redis |
 | [user_preferences](user_preferences.md) | users và Redis |
 | [user_retention](user_retention.md) | users |
+| [retention_receipts](retention_receipts.md) | ACK lần chặn thứ ba |
 | [user_deletion_logs](user_deletion_logs.md) | user_deletion_logs |
 | [completed_deadlines](completed_deadlines.md) | completed_tasks |
 | [calendar_subscriptions](calendar_subscriptions.md) | ics_subscriptions |

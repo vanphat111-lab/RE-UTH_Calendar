@@ -15,3 +15,9 @@ Khi xóa, ghi nhật ký, dọn delivery cá nhân theo client và recipient, x�
 ## Điều kiện kiểm thử
 
 Kiểm tra các mốc thời gian, nút cũ, gửi lại và xóa trong [bộ nghiệm thu](../operations/tests.md).
+
+## Triển khai C12
+
+Mỗi lần request-all, Core thay request_id và request_batch trong cùng giao dịch với job. Các đợt của cùng client được tuần tự hóa. Job chạy lại sau commit kiểm tra cờ applied. Không hồi sinh yêu cầu đã xác nhận hoặc của đợt cũ.
+
+ACK chặn lần một và hai chờ ít nhất 60 và 300 giây, đồng thời tôn trọng retry_after. Nếu hết 5 lượt gửi mà chưa đủ 3 bằng chứng, Core giữ user, không đặt hạn và đưa vào số liệu failed. Khi xóa user có Calendar, Core lưu PAUSE theo UUID cũ và giữ nguyên DELETE đã được yêu cầu trước đó. Nếu chưa cấu hình Caldera, tác vụ chờ tới khi worker được bật và cấu hình hợp lệ.

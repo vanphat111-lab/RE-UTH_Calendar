@@ -2,11 +2,11 @@
 
 [← Mục lục](../README.md) · Các mục dưới đây là phương án để thử nghiệm. PayOS giữ nguyên.
 
-## P0 · Trước khi bật xóa tự động
+## P0 · Đã triển khai trong Core, cần đối soát trước production
 
-1. **Ghi nhận giao tin.** Telegram gửi delivered_at trong ACK thành công của retention, lấy mốc Telegram nhận phần cuối. Lưu kết quả cục bộ trước khi retry ACK. Core kiểm tra timestamp và request_id, ghi ACK và cập nhật hạn trong cùng transaction. Nếu không xác minh được lần giao thì giữ user và đưa vào danh sách đối soát. Giao nhưng chưa đọc vẫn tính hạn.
+1. **Ghi nhận giao tin.** Telegram gửi delivered_at trong ACK thành công của retention, lấy mốc Telegram nhận phần cuối. Lưu kết quả cục bộ trước khi retry ACK. Core kiểm tra timestamp và request_id, ghi ACK và cập nhật hạn trong cùng transaction. Khi ACK DELIVERED không kèm timestamp, Core dùng giờ DB tại lần ACK đầu. Thiếu ACK thì giữ user và chưa tính hạn. Giao nhưng chưa đọc vẫn tính hạn.
 2. **Chặn bot.** Dùng RETRYABLE_FAILURE với error.code = BOT_BLOCKED riêng cho retention. Core đếm blocked_count trên yêu cầu hiện hành, mỗi attempt chỉ tính một lần. Thử lại sau 1 phút rồi 5 phút. Lần thứ ba khóa user và kiểm tra lại request_id trước khi xóa. Với lỗi hỗn hợp hết lượt, dừng để đối soát. Lưu last_result JSONB đã lọc trên delivery để ACK lặp so sánh được. Kiểm thử crash sau commit trước HTTP 204, kể cả khi xóa đã dọn delivery.
-3. **Đợt admin.** Cấp ID tăng dần cho từng đợt request-all, lưu đợt gần nhất đã áp dụng trên user_retention kể cả sau confirm. Bỏ qua job cũ chạy muộn hoặc chạy lại. Chỉ tính hạn từ lúc giao thành công yêu cầu mới nhất. Chạy cleanup mỗi 5 phút nếu cần giới hạn độ trễ sau hạn, giữ lượt 06h để tạo yêu cầu.
+3. **Đợt admin.** Tuần tự hóa request-all theo client. C12 lưu UUID job hiện hành trong request_batch khi nhận lệnh và xóa trường này khi confirm. Worker chỉ phát khi UUID còn khớp. Bỏ qua job cũ chạy muộn hoặc chạy lại. Chỉ tính hạn từ lúc giao thành công yêu cầu mới nhất. Chạy cleanup mỗi 5 phút nếu cần giới hạn độ trễ sau hạn, giữ lượt 06h để tạo yêu cầu.
 4. **Đổi MSSV.** Dùng users.id nội bộ làm khóa cho cache, request đang chạy và delivery cá nhân. Cho phép delivery admin ngoài users có user_id null. Kiểm tra ID trước khi phát, hủy nút cũ. Tin đã chuyển cho Telegram có thể đến muộn. Giữ ban còn hiệu lực theo danh tính Telegram qua lần đổi.
 5. **Ngắt Caldera.** Trước khi xóa subscription, lưu UUID cũ và tác vụ PAUSE riêng, tách khỏi DELETE đã được xác nhận. Liệt kê và tạm dừng từng đích cũ, retry bằng UUID cũ. Liên kết mới dùng UUID mới và phải opt-in lại. Kiểm tra khả năng thu hồi credential mà vẫn giữ sự kiện trên provider. Tạm dừng đích không chứng minh credential đã bị thu hồi. Chưa bật tự động xóa trên production trước khi kiểm chứng điểm này.
 

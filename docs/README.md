@@ -4,7 +4,7 @@
 
 24/12/2026 · Tài liệu thiết kế, chưa phải bản triển khai.
 
-**Đọc trước** — [Kiến trúc đích](architecture/system.md) · [34 operation](api/index.md) · [SSE](api/sse.md) · [ACK](api/ack.md) · [16 bảng](db/index.md) · [Migration](operations/migration.md) · [Điểm còn mở](operations/sources.md)
+**Đọc trước** — [Kiến trúc đích](architecture/system.md) · [34 operation](api/index.md) · [SSE](api/sse.md) · [ACK](api/ack.md) · [17 bảng](db/index.md) · [Migration](operations/migration.md) · [Điểm còn mở](operations/sources.md)
 
 Các file trong models ghi cả phương án đã loại. Khi có khác biệt, ưu tiên kiến trúc đích và contract ở api, db, runtime. Mọi TTL, giới hạn concurrency và retry mới là giá trị thử nghiệm.
 
@@ -72,6 +72,7 @@ Các file trong models ghi cả phương án đã loại. Khi có khác biệt, 
 - [school_sessions](db/school_sessions.md)
 - [user_preferences](db/user_preferences.md)
 - [user_retention](db/user_retention.md)
+- [retention_receipts](db/retention_receipts.md)
 - [user_deletion_logs](db/user_deletion_logs.md)
 - [completed_deadlines](db/completed_deadlines.md)
 - [calendar_subscriptions](db/calendar_subscriptions.md)
@@ -83,7 +84,7 @@ Các file trong models ghi cả phương án đã loại. Khi có khác biệt, 
 - [caldera_cleanups](db/caldera_cleanups.md)
 - [background_jobs](db/background_jobs.md)
 - [notification_deliveries](db/notification_deliveries.md)
-- [PostgreSQL và 16 bảng đích](db/index.md)
+- [PostgreSQL và 17 bảng đích](db/index.md)
 
 ## Runtime và lịch chạy
 

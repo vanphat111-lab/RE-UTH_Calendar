@@ -25,7 +25,7 @@
 
 - main giữ bản ổn định. Tạo dev từ main, tích hợp và nghiệm thu trên dev.
 - Tạo nhánh tính năng từ dev mới nhất. Ví dụ `git switch -c 'feat(core-bootstrap)'` khi đang ở dev. Dùng dấu nháy khi gõ tên có ngoặc trong shell.
-- Commit theo dạng `feat(core-bootstrap): khởi tạo FastAPI lifespan`. Đồng bộ thay đổi từ dev vào nhánh khi cần. Đưa tính năng về dev qua pull request.
+- Commit theo dạng `feat(core-bootstrap): khởi tạo FastAPI lifespan`. Giữ các commit nhỏ trên nhánh local. Trước khi push, đồng bộ bằng `git pull --ff-only origin dev` và chạy kiểm thử. Dùng `git push origin HEAD:dev` để giữ từng commit trên dev. Không cần push nhánh feat riêng. Nếu dev đã tiến lên và không thể fast-forward, tích hợp thay đổi rồi kiểm thử lại, không force push.
 - Phát hành bằng pull request từ dev sang main. Đồng bộ main về dev sau phát hành hoặc sửa lỗi trên main. Không merge nhánh tính năng trực tiếp vào main.
 
 ## Phát triển cho Docker

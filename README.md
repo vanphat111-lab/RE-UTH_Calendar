@@ -60,7 +60,7 @@ PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app 
 
 ## Backend Core
 
-App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 21/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE, ACK và chín thao tác Calendar.
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 27/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE, ACK, chín thao tác Calendar và sáu thao tác retention.
 
 CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
 
@@ -71,7 +71,7 @@ CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS �
 | active_user | Thao tác người dùng có giới hạn, trả users.id hoặc 429 |
 | admin | Đối chiếu cặp client và user với cấu hình, không yêu cầu admin đã đăng ký |
 
-Migration 0002 thêm spam_windows. Migration 0003 thêm last_result và index hết hạn delivery. Migration 0004 thêm pending_batch và phân biệt PAUSE với DELETE. Khi nâng từ baseline cần chạy lại alembic upgrade head trước khi Core sẵn sàng.
+Migration 0002 thêm spam_windows. Migration 0003 thêm last_result và index hết hạn delivery. Migration 0004 thêm pending_batch và phân biệt PAUSE với DELETE. Migration 0005 thêm dữ liệu retention và biên nhận ACK. Khi nâng từ baseline cần chạy lại alembic upgrade head trước khi Core sẵn sàng.
 
 ## Image phát hành trên GHCR
 
@@ -172,7 +172,7 @@ Xem [quy tắc thông báo](docs/components/notification.md) và [hợp đồng 
 
 Đặt `CALDERA_API_URL` là URL gốc Core truy cập được, bỏ phần /v1. Đặt `CALDERA_API_KEY` bằng khóa ứng dụng Caldera. Google và Microsoft cần thêm `CALDERA_REDIRECT_URI` trỏ về frontend sau OAuth. Dùng HTTPS khi đi qua mạng ngoài. Không đặt mật khẩu iCloud trong .env. Core chạy được khi chưa cấu hình Caldera.
 
-Chạy `docker compose up -d --build --wait` để nâng lên migration 0004. Đặt TOKEN và END_USER_ID của tài khoản UTH đã liên kết rồi thử trong Bash.
+Chạy `docker compose up -d --build --wait` để cập nhật migration. Đặt TOKEN và END_USER_ID của tài khoản UTH đã liên kết rồi thử trong Bash.
 
 ```bash
 BASE=http://127.0.0.1:8080/v1
@@ -182,6 +182,19 @@ curl -sS "${headers[@]}" -X POST "$BASE/calendar/connect/google"
 ```
 
 Mở URL nhận được và cấp quyền. Tiếp tục theo [hướng dẫn chọn lịch và bật nguồn](docs/api/calendar.md). Sau khi bật, mỗi lần tra lịch hoặc deadline đều có thể cập nhật Calendar. JOBS_ENABLED=true bật worker gửi batch và quét nền. Việc ghi nhận từ API vẫn chạy khi tắt worker. Chạy `PYTEST_ADDOPTS=tests/test_calendar.py make test-db` để kiểm tra bằng HTTP giả lập.
+
+## C12 · Retention
+
+Chạy `docker compose up -d --build --wait` để cập nhật Core và migration 0005. Khi JOBS_ENABLED=true, Core tạo yêu cầu sau 30 ngày tại lượt 06h và kiểm tra hết hạn mỗi 5 phút. Thời hạn 48 giờ bắt đầu sau [ACK giao thành công](docs/api/ack.md). Khi chuyển dữ liệu cũ, đối soát mốc giao trước khi bật job.
+
+Kiểm tra bằng dữ liệu giả với `PYTEST_ADDOPTS=tests/test_retention.py make test-db`. Để xem thống kê trên máy local, dùng token và ID admin thuộc cùng client.
+
+```bash
+curl -sS -H "Authorization: Bearer ${TOKEN:?}" -H "X-End-User-Id: ${ADMIN_ID:?}" \
+  http://127.0.0.1:8080/v1/admin/retention/stats
+```
+
+Xem [xác nhận hoặc xóa](docs/api/retention.md) và [quản trị](docs/api/admin.md). Lệnh request-all thay toàn bộ yêu cầu hiện hành trong client. Không chạy lệnh này để thử trên dữ liệu thật.
 
 ## Xem log giao tiếp với trường
 

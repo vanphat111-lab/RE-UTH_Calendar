@@ -4,7 +4,7 @@
 
 **Mục tiêu hiện tại** là hoàn thành Core độc lập với mọi frontend. Core chạy một process cùng PostgreSQL, phục vụ REST, SSE và ACK. Dùng client HTTP trong tests để gọi API, đọc stream và gửi kết quả giả lập. Không cần bot token, polling, renderer, callback hay mã trong src/uth_telegram. Lập kế hoạch frontend riêng sau khi Core đạt mốc 5.
 
-Đã triển khai C01–C11. Các API nghiệp vụ từ C12 trở đi vẫn đang chờ. Mỗi dòng tương ứng một nhánh từ dev, merge về dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
+Đã triển khai C01–C12. Các API nghiệp vụ từ C13 trở đi vẫn đang chờ. Mỗi dòng tương ứng một nhánh từ dev, push các commit trực tiếp lên dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
 
 ## 1. Khởi động Core và định danh
 
@@ -14,7 +14,7 @@
 | C02 | feat(core-api) | C01 | api/v1, trace_id, Problem Details, Bearer → client_id, X-End-User-Id và quyền admin. Phân biệt 401, 403, 422. Không buộc SSE và ACK có header user |
 | C03 | feat(core-users) | C02 | modules/users, modules/spam và repository. Test tạo đồng thời, cách ly client, ban trước đăng ký, hết ban. Đối chiếu ngưỡng spam ở [commit gốc](sources.md) |
 
-**C01–C11 đã có test. Tiếp theo là C12.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 34 operation. Không thêm SDK provider ở bước này.
+**C01–C12 đã có test. Tiếp theo là C13.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 34 operation. Không thêm SDK provider ở bước này.
 
 ## 2. Liên kết tài khoản và tra cứu
 
@@ -44,7 +44,7 @@ Core chịu trách nhiệm tới khi ghi kết quả giao tin. Việc chia tin, 
 | C11 | feat(core-calendar) | C06, C08 | 9 operation Calendar. Tách commit theo kết nối và đích, scan và coverage, batch và cleanup. Test [Caldera Lite](../components/calendar.md) với HTTP giả lập. Giữ UID, retry cùng batch, không xóa do nguồn thiếu. Sync hoạt động khi không có SSE client |
 | C12 | feat(core-retention) | C09, C11 | Confirm, delete, request-all, cleanup và maintenance. Dùng chung quy trình dọn với C05. Test 48 giờ từ giao thành công, chỉ đợt mới nhất có hiệu lực, ba lần xác nhận block, timeout, restart, không tự xóa sự kiện ngoài |
 | C13 | feat(core-payment) | C09 | Giữ luồng PayOS hiện tại. Fake tạo link, PAID, hủy và hết lượt. Kiểm tra delivery riêng cho người dùng và admin |
-| C14 | feat(core-admin) | C10, C12 | Feedback và 9 operation admin, tái sử dụng use case C12. Kiểm tra phân quyền, thống kê, quét, broadcast, resume, lỗi từng phần và admin.report |
+| C14 | feat(core-admin) | C10, C12 | Feedback và 5 operation admin còn lại, 4 operation quản trị retention đã có ở C12. Kiểm tra phân quyền, thống kê, quét, broadcast, resume, lỗi từng phần và admin.report |
 
 ## 5. Nghiệm thu Backend Core trên dev
 
@@ -57,6 +57,6 @@ Nhánh **feat(core-release-checks)** sau C10–C14. Chỉ đưa dev lên main kh
 
 ## Điểm cần chốt trước khi triển khai từng phần
 
-- C04 đã kiểm thử tương thích Fernet bằng fixture. Cần đối soát khóa và dữ liệu thật trước migration. Khi đổi MSSV, C11 lưu PAUSE cho UUID cũ nếu đã cấu hình Caldera. C12 cần dùng lại quy tắc này khi xóa user.
-- C09 lưu kết quả ACK trong last_result từ migration 0003. C12 cần chốt bằng chứng block, mốc giao và thứ tự đợt admin qua restart. Các [đề xuất](proposals.md) cần revision Alembic mới nếu thay đổi schema.
+- C04 đã kiểm thử tương thích Fernet bằng fixture. Cần đối soát khóa và dữ liệu thật trước migration. Khi đổi MSSV, C11 lưu PAUSE cho UUID cũ nếu đã cấu hình Caldera. C12 dùng lại quy tắc này khi xóa user.
+- C09 lưu kết quả ACK trong last_result từ migration 0003. C12 dùng migration 0005 để lưu số lần chặn, UUID đợt hiện hành và biên nhận ACK sau xóa. Các [đề xuất](proposals.md) cần revision Alembic mới nếu thay đổi schema.
 - Mỗi nhánh bổ sung test thành công, lỗi và chạy lặp khi phù hợp. Cập nhật tài liệu cùng code, chạy `make check` và `make test-db` nếu thay đổi persistence.
