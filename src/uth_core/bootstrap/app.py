@@ -6,15 +6,21 @@ import httpx
 from fastapi import FastAPI
 
 from uth_core.api import health, protocol
-from uth_core.api.v1 import account, deadlines, schedules, system
+from uth_core.api.v1 import account, deadlines, delivery, notifications, schedules, system
 from uth_core.application.accounts import Accounts
 from uth_core.application.deadlines import Deadlines
+from uth_core.application.delivery import Deliveries
+from uth_core.application.notifications import Reminders
 from uth_core.application.schedules import Schedules
 from uth_core.application.status import Status
 from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
 from uth_core.infrastructure.accounts import PostgresAccounts
 from uth_core.infrastructure.deadlines import PostgresCompletions
+from uth_core.infrastructure.delivery import PostgresDeliveries
+from uth_core.infrastructure.jobs import PostgresJobs
+from uth_core.infrastructure.notifications import PostgresNotifications
+from uth_core.infrastructure.scheduler import Scheduler
 from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
 from uth_core.integrations.uth.calendar import UthCalendar
@@ -79,9 +85,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     thnn=partial(reachable, thnn, Provider.THNN),
                     database=partial(database.ready, engine, config.ready_timeout),
                 )
+                outbox = PostgresDeliveries(engine)
+                app.state.deliveries = Deliveries(outbox)
+                app.state.preferences = PostgresNotifications(
+                    engine, list(config.client_tokens), outbox
+                )
+                scheduler = Scheduler(
+                    PostgresJobs(engine),
+                    app.state.deadlines.cleanup,
+                    weather,
+                    reminders=Reminders(
+                        app.state.preferences,
+                        app.state.schedules,
+                        app.state.deadlines,
+                        app.state.deliveries.notify,
+                    )
+                    if calendar
+                    else None,
+                    expire_deliveries=outbox.expire,
+                )
+                app.state.scheduler = scheduler
+                app.state.jobs = scheduler.worker
+                if config.jobs_enabled:
+                    scheduler.start()
                 try:
                     yield
                 finally:
+                    if config.jobs_enabled:
+                        await scheduler.close()
                     if calendar is not None:
                         await calendar.close()
                     if sessions is not None:
@@ -97,4 +128,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(schedules.router)
     app.include_router(deadlines.router)
     app.include_router(system.router)
+    app.include_router(delivery.router)
+    app.include_router(notifications.router)
     return app

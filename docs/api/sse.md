@@ -13,8 +13,8 @@ data: {"delivery_id":"ae65e230-262b-42dd-a6cc-582bc3bd5629","attempt_id":"cf536a
 
 ```
 
-Kết thúc mỗi frame bằng dòng trống. id là stream_id của delivery, delivery_id giữ nguyên, attempt_id đổi khi retry. expires_at có thể null. Heartbeat gợi ý 20 giây. Client reconnect từ 1 tới 30 giây với jitter và gửi Last-Event-ID nếu có. ID có thể lặp khi phát lại. Không bỏ qua bản ghi chưa ACK chỉ vì ID nhỏ hơn cursor. DB quyết định việc cần phát lại sau lease.
+Kết thúc mỗi frame bằng dòng trống. id là stream_id của delivery, delivery_id giữ nguyên, attempt_id đổi khi retry. expires_at có thể null. Heartbeat mỗi 20 giây. Client reconnect từ 1 tới 30 giây với jitter và gửi Last-Event-ID nếu có. ID có thể lặp khi phát lại. Không bỏ qua bản ghi chưa ACK chỉ vì ID nhỏ hơn cursor. DB quyết định việc cần phát lại sau lease.
 
-Giới hạn số delivery đang chờ ACK và hàng đợi RAM. Client đọc stream liên tục, xử lý tin bằng coroutine có giới hạn. Khi ngắt kết nối, giải phóng stream và phục hồi từ DB. Cần chốt chính sách khi client thứ hai kết nối, đề xuất từ chối kết nối trùng còn sống.
+Mỗi client có một stream trong một tiến trình Core. Kết nối trùng trả 409, Accept không phù hợp trả 406. Triển khai một replica và một worker. Core lấy từng tin từ PostgreSQL, tối đa 16 tin còn lease chờ ACK mỗi client. Khi có tin mới hoặc ACK, Core đánh thức stream và kiểm tra DB định kỳ mỗi 2 giây khi rảnh. Ngắt kết nối giải phóng stream, các tin chưa ACK chờ hết lease để phát lại.
 
 Xem [payload](events.md) và [kết quả giao tin](ack.md).

@@ -1552,15 +1552,18 @@ components:
             - RETRYABLE_FAILURE
             - PERMANENT_FAILURE
           error:
+            additionalProperties: false
             type: object
             required:
             - code
             properties:
               code:
+                pattern: "^[A-Za-z0-9_.-]{1,64}$"
                 type: string
               retry_after:
                 type: integer
                 minimum: 0
+                maximum: 2147483647
         required:
         - attempt_id
         - status

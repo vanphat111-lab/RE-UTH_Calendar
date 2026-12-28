@@ -37,13 +37,13 @@ class WeatherApi:
         self.cache: dict[str, tuple[float, dict[str, Weather]]] = {}
         self.locks = {c: asyncio.Lock() for c in COORDINATES}
 
-    async def hourly(self, campus: str) -> dict[str, Weather]:
+    async def hourly(self, campus: str, *, refresh: bool = False) -> dict[str, Weather]:
         if not self.key or campus not in COORDINATES:
             return {}
         log = structlog.get_logger().bind(campus=campus)
         async with self.locks[campus]:
             cached = self.cache.get(campus)
-            if cached and cached[0] > monotonic():
+            if not refresh and cached and cached[0] > monotonic():
                 log.info("weather.cache.hit")
                 return cached[1]
             start = monotonic()
@@ -74,5 +74,7 @@ class WeatherApi:
                 log.info(
                     "weather.request.completed", duration_ms=round((monotonic() - start) * 1000)
                 )
+            if not forecast and cached and cached[0] > monotonic() and cached[1]:
+                return {}
             self.cache[campus] = (monotonic() + (3600 if forecast else 60), forecast)
             return forecast

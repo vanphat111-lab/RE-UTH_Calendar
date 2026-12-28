@@ -50,7 +50,7 @@ curl -f http://127.0.0.1:8080/readyz
 docker compose down
 ```
 
-Compose chờ PostgreSQL, chạy migration một lần rồi khởi động Core. Volume pgdata giữ dữ liệu sau khi dừng. /healthz chỉ kiểm tra tiến trình, /readyz cần truy vấn được bảng users. Xem API tại http://127.0.0.1:8080/docs.
+Compose chờ PostgreSQL, chạy migration một lần rồi khởi động Core. Volume pgdata giữ dữ liệu sau khi dừng. /healthz chỉ kiểm tra tiến trình, /readyz cần truy vấn được users.spam_windows và notification_deliveries.last_result. Xem API tại http://127.0.0.1:8080/docs.
 
 Chạy ngoài Docker sau khi nâng schema trên DB dev bằng lệnh sau.
 
@@ -60,7 +60,7 @@ PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app 
 
 ## Backend Core
 
-App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 7/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống và hai thao tác deadline.
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 12/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE và ACK.
 
 CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
 
@@ -71,7 +71,7 @@ CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS �
 | active_user | Thao tác người dùng có giới hạn, trả users.id hoặc 429 |
 | admin | Đối chiếu cặp client và user với cấu hình, không yêu cầu admin đã đăng ký |
 
-Migration 0002 thêm spam_windows. Khi nâng từ baseline cần chạy lại alembic upgrade head trước khi Core sẵn sàng.
+Migration 0002 thêm spam_windows. Migration 0003 thêm last_result và index hết hạn delivery. Khi nâng từ baseline cần chạy lại alembic upgrade head trước khi Core sẵn sàng.
 
 ## Image phát hành trên GHCR
 
@@ -119,6 +119,54 @@ Sau khi liên kết tài khoản, dùng cùng Bearer và X-End-User-Id để [đ
 Không cần biến môi trường hay migration mới. Chạy `make test-db` để kiểm tra login Moodle giả lập, đọc lịch qua năm mới, gia hạn, đánh dấu và dọn trên PostgreSQL tạm.
 
 Course và THNN dùng curl_cffi để gửi HTTP. Xem [kết nối Moodle](docs/components/uth.md) để kiểm tra session và thời gian chờ xác minh. Khi nâng cấp bản local cần build lại image để cài thư viện mới.
+
+## C08 · Job nền và lịch chạy
+
+Core bật `JOBS_ENABLED=true` mặc định, chạy [worker PostgreSQL](docs/runtime/jobs.md) và [APScheduler](docs/runtime/scheduler.md) trong cùng process. Core dọn dấu deadline hết hạn lúc 03:00 theo giờ Việt Nam và kiểm tra mốc dọn gần nhất khi khởi động. Nếu có `WEATHER_API_KEY`, Core cập nhật dự báo ba cơ sở lúc khởi động và mỗi đầu giờ từ 04:00 đến 22:00. Không cần migration mới.
+
+Xem trạng thái gần nhất mà không in payload.
+
+```sh
+docker compose exec -T db psql -U uth -d uth -c 'SELECT type,status,attempts,run_at,lease_until,last_error FROM background_jobs ORDER BY created_at DESC LIMIT 12'
+```
+
+## C09 · Giao thông báo qua SSE và ACK
+
+Chạy `docker compose up -d --build --wait` để cập nhật image và migration. Đặt TOKEN bằng token của client trong CLIENT_TOKENS. Hai endpoint này xác thực theo client, không cần X-End-User-Id.
+
+```sh
+curl -N -H "Authorization: Bearer $TOKEN" -H 'Accept: text/event-stream' \
+  http://127.0.0.1:8080/v1/events/stream
+```
+
+Khi chưa có tin, stream chỉ trả comment kết nối và heartbeat. C10 tạo thông báo theo lịch. Để thử đầy đủ với tin giả và PostgreSQL tạm, chạy `PYTEST_ADDOPTS=tests/test_delivery.py make test-db`.
+
+Sau khi nền tảng nhận đủ tin, lấy DELIVERY_ID và ATTEMPT_ID từ data của frame rồi chạy ở terminal khác với cùng TOKEN.
+
+```sh
+curl -i -X PUT -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"attempt_id\":\"$ATTEMPT_ID\",\"status\":\"DELIVERED\"}" \
+  "http://127.0.0.1:8080/v1/deliveries/$DELIVERY_ID/result"
+```
+
+Xem [kết nối lại SSE](docs/api/sse.md) và [ACK khi gửi lỗi](docs/api/ack.md).
+
+## C10 · Cài đặt và lịch nhắc
+
+C10 dùng các bảng hiện có. Chạy `docker compose up -d --build --wait` để cập nhật Core. Khi bật JOBS_ENABLED và có ENCRYPTION_KEY, Core tự gọi UTH cho tài khoản đủ điều kiện của client có trong CLIENT_TOKENS, kể cả khi chưa mở SSE. Để chỉ thử API thủ công, đặt JOBS_ENABLED=false trước khi khởi động.
+
+Đặt TOKEN và END_USER_ID của tài khoản đã liên kết, rồi chạy trong Bash. Hai lệnh cuối thay đổi cài đặt thực và tắt nhắc lịch cho hôm nay.
+
+```bash
+BASE=http://127.0.0.1:8080/v1/notifications
+headers=(-H "Authorization: Bearer ${TOKEN:?}" -H "X-End-User-Id: ${END_USER_ID:?}" -H 'Content-Type: application/json')
+curl -sS "${headers[@]}" "$BASE/settings"
+curl -sS "${headers[@]}" -X PATCH "$BASE/settings" -d '{"deadline_enabled":true}'
+curl -i "${headers[@]}" -X PUT "$BASE/schedules/mute" \
+  -d "{\"date\":\"$(TZ=Asia/Ho_Chi_Minh date +%F)\"}"
+```
+
+Xem [quy tắc thông báo](docs/components/notification.md) và [hợp đồng API](docs/api/notifications.md). Chạy `PYTEST_ADDOPTS=tests/test_notifications.py make test-db` để thử bằng dữ liệu giả.
 
 ## Xem log giao tiếp với trường
 

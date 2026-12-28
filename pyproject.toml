@@ -13,6 +13,8 @@ dependencies = [
     "structlog>=26.1.0",
     "cryptography>=51.0.1",
     "curl-cffi==0.15.0",
+    "jsonschema>=4.23,<5",
+    "apscheduler>=3.11,<4",
 ]
 
 [dependency-groups]
@@ -23,7 +25,6 @@ dev = [
     "pytest-asyncio",
     "import-linter",
     "openapi-spec-validator",
-    "jsonschema",
     "pyyaml",
     "types-pyyaml",
     "types-jsonschema",

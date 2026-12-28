@@ -19,3 +19,5 @@ PATCH chỉ thay trường được gửi. Hai cờ độc lập với đồng b
   "schedule_muted_date": null
 }
 ```
+
+Cả ba API yêu cầu Bearer và X-End-User-Id. Tài khoản chưa liên kết trả 409 ACCOUNT_NOT_LINKED. PATCH nhận ít nhất một cờ boolean, từ chối null, số, chuỗi và trường lạ với 422. PUT nhận {"date":"YYYY-MM-DD"} đúng ngày hiện tại ở Asia/Ho_Chi_Minh. Lặp lại cùng ngày vẫn trả 204. Ngày đã lưu có thể thuộc quá khứ và chỉ có hiệu lực khi trùng ngày học.

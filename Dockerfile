@@ -14,4 +14,4 @@ COPY schemas schemas
 COPY src/uth_core src/uth_core
 USER 10001:10001
 EXPOSE 8080
-CMD ["uvicorn", "uth_core.bootstrap.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--no-access-log", "--no-proxy-headers"]
+CMD ["uvicorn", "uth_core.bootstrap.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--no-access-log", "--no-proxy-headers", "--timeout-graceful-shutdown", "15"]
