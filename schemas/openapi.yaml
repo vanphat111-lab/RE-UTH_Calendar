@@ -554,6 +554,26 @@ paths:
         required: true
         schema:
           type: string
+          enum: [google, microsoft, apple]
+      requestBody:
+        description: Chỉ gửi với apple. Google và Microsoft dùng URL chuyển hướng do Core cấu hình.
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, app_specific_password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 320
+                app_specific_password:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                  writeOnly: true
       responses:
         '200':
           description: URL cấp quyền hoặc trạng thái liên kết
@@ -631,6 +651,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         '200':
           description: calendars[]
@@ -676,6 +697,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         '204':
           description: No Content
@@ -690,6 +712,8 @@ paths:
               properties:
                 calendar_id:
                   type: string
+                  minLength: 1
+                  maxLength: 2048
               required:
               - calendar_id
               additionalProperties: false

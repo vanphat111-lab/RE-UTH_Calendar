@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     jobs_enabled: bool = True
     weather_api_key: SecretStr | None = None
+    caldera_api_url: str = ""
+    caldera_api_key: SecretStr | None = None
+    caldera_redirect_uri: str = ""
     encryption_key: SecretStr | None = None
     uth_concurrency: int = Field(default=3, ge=1, le=32)
     uth_cache_size: int = Field(default=1024, ge=1)

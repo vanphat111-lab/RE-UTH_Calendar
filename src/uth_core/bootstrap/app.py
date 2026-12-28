@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
@@ -7,7 +8,9 @@ from fastapi import FastAPI
 
 from uth_core.api import health, protocol
 from uth_core.api.v1 import account, deadlines, delivery, notifications, schedules, system
+from uth_core.api.v1 import calendar as calendar_api
 from uth_core.application.accounts import Accounts
+from uth_core.application.calendar import Calendar
 from uth_core.application.deadlines import Deadlines
 from uth_core.application.delivery import Deliveries
 from uth_core.application.notifications import Reminders
@@ -16,6 +19,9 @@ from uth_core.application.status import Status
 from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
 from uth_core.infrastructure.accounts import PostgresAccounts
+from uth_core.infrastructure.calendar import PostgresCalendar
+from uth_core.infrastructure.calendar_sync import Publisher
+from uth_core.infrastructure.calendar_worker import Scanner
 from uth_core.infrastructure.deadlines import PostgresCompletions
 from uth_core.infrastructure.delivery import PostgresDeliveries
 from uth_core.infrastructure.jobs import PostgresJobs
@@ -23,6 +29,7 @@ from uth_core.infrastructure.notifications import PostgresNotifications
 from uth_core.infrastructure.scheduler import Scheduler
 from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
+from uth_core.integrations.caldera import Caldera, CalendarError
 from uth_core.integrations.uth.calendar import UthCalendar
 from uth_core.integrations.uth.moodle import ORIGINS
 from uth_core.integrations.uth.moodle_transport import MoodleTransport
@@ -70,7 +77,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     app.state.sessions = sessions
                     calendar = UthCalendar(sessions, transport)
                     app.state.uth_calendar = calendar
-                app.state.accounts = Accounts(PostgresAccounts(engine, cipher), transport, sessions)
+                client = Caldera(
+                    http,
+                    config.caldera_api_url,
+                    config.caldera_api_key.get_secret_value() if config.caldera_api_key else "",
+                    config.caldera_redirect_uri,
+                )
+                service = Calendar(PostgresCalendar(engine), client)
+                app.state.calendar = service
+                if calendar and client.enabled:
+                    calendar.observe = service.observe
+                app.state.accounts = Accounts(
+                    PostgresAccounts(engine, cipher, pause_calendar=client.enabled),
+                    transport,
+                    sessions,
+                )
                 app.state.deadlines = Deadlines(
                     app.state.accounts, app.state.uth_calendar, PostgresCompletions(engine), ORIGINS
                 )
@@ -106,11 +127,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 app.state.scheduler = scheduler
                 app.state.jobs = scheduler.worker
+                workers = []
                 if config.jobs_enabled:
                     scheduler.start()
+                    if client.enabled:
+                        workers.append(asyncio.create_task(Publisher(engine, service).run()))
+                        if calendar:
+                            workers.append(asyncio.create_task(Scanner(engine, calendar).run()))
                 try:
                     yield
                 finally:
+                    for task in workers:
+                        task.cancel()
+                    await asyncio.gather(*workers, return_exceptions=True)
                     if config.jobs_enabled:
                         await scheduler.close()
                     if calendar is not None:
@@ -123,6 +152,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="uthCalendar Core", version="1.0.0", lifespan=lifespan, redoc_url=None)
     app.state.settings = config
     protocol.install(app)
+    app.add_exception_handler(CalendarError, calendar_api.error)
+    app.include_router(calendar_api.router)
     app.include_router(health.router)
     app.include_router(account.router)
     app.include_router(schedules.router)
