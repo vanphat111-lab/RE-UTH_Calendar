@@ -7,7 +7,15 @@ import httpx
 from fastapi import FastAPI
 
 from uth_core.api import health, protocol
-from uth_core.api.v1 import account, deadlines, delivery, notifications, schedules, system
+from uth_core.api.v1 import (
+    account,
+    deadlines,
+    delivery,
+    notifications,
+    retention,
+    schedules,
+    system,
+)
 from uth_core.api.v1 import calendar as calendar_api
 from uth_core.application.accounts import Accounts
 from uth_core.application.calendar import Calendar
@@ -26,6 +34,7 @@ from uth_core.infrastructure.deadlines import PostgresCompletions
 from uth_core.infrastructure.delivery import PostgresDeliveries
 from uth_core.infrastructure.jobs import PostgresJobs
 from uth_core.infrastructure.notifications import PostgresNotifications
+from uth_core.infrastructure.retention import PostgresRetention
 from uth_core.infrastructure.scheduler import Scheduler
 from uth_core.infrastructure.sessions import Cipher, PostgresSessions
 from uth_core.infrastructure.users import PostgresUsers
@@ -106,13 +115,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     thnn=partial(reachable, thnn, Provider.THNN),
                     database=partial(database.ready, engine, config.ready_timeout),
                 )
-                outbox = PostgresDeliveries(engine)
+
+                async def evict(uid: int) -> None:
+                    if calendar:
+                        calendar.evict_user(uid)
+                    if sessions:
+                        await sessions.evict_user(uid)
+
+                outbox = PostgresDeliveries(engine, evict)
                 app.state.deliveries = Deliveries(outbox)
                 app.state.preferences = PostgresNotifications(
                     engine, list(config.client_tokens), outbox
                 )
+                jobs = PostgresJobs(engine)
+                app.state.retention = PostgresRetention(
+                    engine, outbox, jobs, app.state.deliveries.notify, evict
+                )
                 scheduler = Scheduler(
-                    PostgresJobs(engine),
+                    jobs,
                     app.state.deadlines.cleanup,
                     weather,
                     reminders=Reminders(
@@ -124,6 +144,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     if calendar
                     else None,
                     expire_deliveries=outbox.expire,
+                    retention=app.state.retention.run,
+                    clients=tuple(config.client_tokens),
                 )
                 app.state.scheduler = scheduler
                 app.state.jobs = scheduler.worker
@@ -161,4 +183,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(system.router)
     app.include_router(delivery.router)
     app.include_router(notifications.router)
+    app.include_router(retention.router)
     return app

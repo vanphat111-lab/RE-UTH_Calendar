@@ -14,6 +14,7 @@ class Job:
     user_id: int | None = None
     max_attempts: int = 3
     trace_id: str = field(default_factory=lambda: uuid4().hex)
+    id: UUID = field(default_factory=uuid4)
 
     def __post_init__(self) -> None:
         if (

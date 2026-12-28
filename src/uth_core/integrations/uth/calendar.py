@@ -42,6 +42,7 @@ type MonthKey = tuple[int, datetime, Provider, tuple[date, ...]]
 class UthCalendar:
     def __init__(self, sessions: Sessions, transport: UthLogin) -> None:
         self.observe: Callable[..., Awaitable[None]] | None = None
+        self._closing = False
         self.sessions = sessions
         self.transport = transport
         self._pending: dict[MonthKey, tuple[datetime, asyncio.Task[Rows]]] = {}
@@ -58,7 +59,14 @@ class UthCalendar:
             # A sync failure must never turn a successful school read into an error.
             structlog.get_logger().warning("calendar.observe_failed", error_type=type(exc).__name__)
 
+    def evict_user(self, uid: int) -> None:
+        for key, (_, task) in list(self._pending.items()):
+            if key[0] == uid:
+                del self._pending[key]
+                task.cancel("account removed")
+
     async def close(self) -> None:
+        self._closing = True
         tasks = [task for _, task in self._pending.values()]
         for task in tasks:
             task.cancel()
@@ -203,7 +211,13 @@ class UthCalendar:
                 structlog.get_logger().info(
                     "uth.request.join", provider=provider.value, operation="calendar.months"
                 )
-            data = await asyncio.shield(task)
+            try:
+                data = await asyncio.shield(task)
+            except asyncio.CancelledError:
+                caller = asyncio.current_task()
+                if task.cancelled() and caller and not caller.cancelling() and not self._closing:
+                    raise SessionError("ACCOUNT_CHANGED") from None
+                raise
         events = moodle.deadline_events(data, first, last)
         if events:
             await self._observe(user_id, provider.value, [], events, stamp)

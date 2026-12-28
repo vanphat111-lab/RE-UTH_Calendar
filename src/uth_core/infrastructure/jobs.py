@@ -1,5 +1,4 @@
 import json
-from uuid import uuid4
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -21,7 +20,7 @@ class PostgresJobs:
             ON CONFLICT (deduplication_key) DO NOTHING RETURNING id
         """),
             dict(
-                id=uuid4(),
+                id=job.id,
                 uid=job.user_id,
                 kind=job.kind,
                 payload=json.dumps(job.payload),

@@ -9,8 +9,10 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from uth_core.application.jobs import Worker
 from uth_core.application.notifications import Reminders
 from uth_core.integrations.weather import COORDINATES, WeatherApi
-from uth_core.modules.jobs import Claim, Job, JobStore, PermanentFailure
+from uth_core.modules.jobs import Claim, Handler, Job, JobStore, PermanentFailure
 from uth_core.modules.notifications import REMINDER
+from uth_core.modules.retention import CLEANUP as RETENTION_CLEANUP
+from uth_core.modules.retention import MAINTENANCE, OPERATIONS
 
 LOCAL = ZoneInfo("Asia/Ho_Chi_Minh")
 CLEANUP = "deadlines.cleanup"
@@ -32,6 +34,8 @@ class Scheduler:
         clock: Callable[[], datetime] = utc_now,
         *,
         reminders: Reminders | None = None,
+        retention: Handler | None = None,
+        clients: tuple[str, ...] = (),
         expire_deliveries: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.expire_deliveries = expire_deliveries
@@ -39,6 +43,10 @@ class Scheduler:
         self.weather = weather
         self.cleanup = cleanup
         self.worker = Worker(store, {CLEANUP: self._cleanup, WEATHER: self._refresh})
+        self.clients = clients if retention else ()
+        self.last_retention: datetime | None = None
+        if retention:
+            self.worker.handlers.update(dict.fromkeys(OPERATIONS, retention))
         self.reminders = reminders
         if reminders:
             self.worker.handlers[REMINDER] = reminders.prepare
@@ -66,6 +74,31 @@ class Scheduler:
         if self.last_cleanup != cleanup:
             await self.worker.enqueue(Job(CLEANUP, f"{CLEANUP}:{cleanup.date()}", cleanup))
             self.last_cleanup = cleanup
+
+        slot = hour.replace(minute=now.minute // 5 * 5)
+        if self.clients and self.last_retention != slot:
+            daily = hour.replace(hour=6)
+            if daily > now:
+                daily -= timedelta(days=1)
+            for client in self.clients:
+                if self.last_retention is None or self.last_retention < daily:
+                    await self.worker.enqueue(
+                        Job(
+                            MAINTENANCE,
+                            f"{MAINTENANCE}:{client}:{daily.date()}",
+                            daily,
+                            payload=dict(client=client),
+                        )
+                    )
+                await self.worker.enqueue(
+                    Job(
+                        RETENTION_CLEANUP,
+                        f"{RETENTION_CLEANUP}:{client}:{slot.isoformat()}",
+                        slot,
+                        payload=dict(client=client),
+                    )
+                )
+            self.last_retention = slot
 
         if self.reminders and await self.reminders.plan(now):
             self.worker.wake.set()
