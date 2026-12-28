@@ -988,6 +988,7 @@ dependencies = [
     { name = "curl-cffi" },
     { name = "fastapi" },
     { name = "httpx" },
+    { name = "jsonschema" },
     { name = "pydantic-settings" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "structlog" },
@@ -998,7 +999,6 @@ dependencies = [
 dev = [
     { name = "asgi-lifespan" },
     { name = "import-linter" },
-    { name = "jsonschema" },
     { name = "openapi-spec-validator" },
     { name = "pyright" },
     { name = "pytest" },
@@ -1018,6 +1018,7 @@ requires-dist = [
     { name = "curl-cffi", specifier = "==0.15.0" },
     { name = "fastapi", specifier = ">=0.168.4" },
     { name = "httpx", specifier = ">=0.29.0" },
+    { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<3" },
     { name = "structlog", specifier = ">=26.1.0" },
@@ -1028,7 +1029,6 @@ requires-dist = [
 dev = [
     { name = "asgi-lifespan", specifier = ">=2.1.0" },
     { name = "import-linter" },
-    { name = "jsonschema" },
     { name = "openapi-spec-validator" },
     { name = "pyright" },
     { name = "pytest" },
