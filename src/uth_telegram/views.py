@@ -221,10 +221,7 @@ def _week_blocks(days: list[dict], monday: date) -> list[str]:
         f"<i>(Từ {monday:%d/%m} đến {monday + timedelta(days=6):%d/%m})</i>\n"
         "━━━━━━━━━━━━━━━━━━"
     )
-    footer = (
-        "━━━━━━━━━━━━━━━━━━\n"
-        "💡 <i>Dùng 'Lịch hôm nay' để xem chi tiết phòng học và thời tiết bạn nhé!</i>"
-    )
+    footer = "━━━━━━━━━━━━━━━━━━\n💡 <i>Chọn ngày bên dưới để xem phòng học và thời tiết.</i>"
     blocks = []
     for day in days:
         d = date.fromisoformat(day["date"])
@@ -266,9 +263,16 @@ def schedule(data: dict, now: datetime, auto=False) -> list[View]:
         ("Sau ▶", f"{kind}:{target + timedelta(days=step)}"),
     ]
     options = [("📆 Chọn ngày", "date"), ("🔄 Tải lại", f"{kind}:{target}")]
-    if not week:
+    rows = [nav, options]
+    if week:
+        dates = [target + timedelta(days=i) for i in range(7)]
+        buttons = [
+            (f"{label} {d:%d/%m}", f"day:{d}")
+            for label, d in zip(("T2", "T3", "T4", "T5", "T6", "T7", "CN"), dates, strict=True)
+        ]
+        rows = [buttons[:4], buttons[4:], nav, options]
+    else:
         options.insert(0, ("🗓 Tuần", f"week:{target}"))
-    rows = [nav, options, [("Mở Portal", "https://portal.ut.edu.vn/")]]
     if auto:
         rows = [[("📅 Xem chi tiết", f"day:{target}")]]
         if data.get("allow_mute") and target == now.date():

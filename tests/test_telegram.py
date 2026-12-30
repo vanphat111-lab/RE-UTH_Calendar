@@ -415,7 +415,7 @@ def test_week_keeps_sunday_with_lessons_despite_long_links():
     assert "SQL &amp; C</b></a> (CS1)" in view.text
     assert "B201" not in view.text and "22:40" not in view.text
     assert isinstance(view.keyboard, InlineKeyboardMarkup)
-    assert view.keyboard.inline_keyboard[0][1].callback_data == "week:2027-01-11"
+    assert view.keyboard.inline_keyboard[-2][1].callback_data == "week:2027-01-11"
 
 
 def test_week_empty_and_oversized_day():
@@ -430,4 +430,39 @@ def test_week_empty_and_oversized_day():
     assert sum(v.text.count("Tạm ngưng") for v in views) == 20
     for view in views:
         assert "Chủ Nhật (10/01/2027):</b>\n   ╰ 📘 <code>Tiết 2–4</code>" in view.text
-    assert "Lịch hôm nay" in views[-1].text and views[-1].keyboard
+    assert "Chọn ngày bên dưới" in views[-1].text and views[-1].keyboard
+
+
+@pytest.mark.asyncio
+async def test_pick_day_and_return_to_week_in_place(env):
+    front, core, bot = env
+    dates = [
+        "2026-12-28",
+        "2026-12-29",
+        DAY,
+        "2026-12-31",
+        "2027-01-01",
+        "2027-01-02",
+        "2027-01-03",
+    ]
+    week = dict(start_date=dates[0], days=[dict(date=d, classes=[]) for d in dates])
+    core.request.side_effect = [week, week["days"][-1], week]
+    msg = message()
+
+    async def click(action):
+        await front.interact(msg, action, True)
+        edit = bot.edit_message_text.await_args.kwargs
+        assert edit["message_id"] == msg.message_id
+        rows = edit["reply_markup"].inline_keyboard
+        assert all(not key.url and "Portal" not in key.text for row in rows for key in row)
+        return rows
+
+    rows = await click("week:" + DAY)
+    assert [key.callback_data for row in rows[:2] for key in row] == ["day:" + d for d in dates]
+    sunday = rows[1][-1]
+    assert sunday.text == "CN 03/01"
+    detail = await click(sunday.callback_data)
+    core.request.assert_awaited_with(42, "schedules/day?date=2027-01-03")
+    assert await click(detail[1][0].callback_data) == rows
+    core.request.assert_awaited_with(42, "schedules/week?date=2027-01-03")
+    bot.send_message.assert_not_awaited()
