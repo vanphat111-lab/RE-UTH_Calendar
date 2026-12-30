@@ -1,9 +1,9 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, SecretStr
 
 from uth_core.api.v1.dependencies import active_user, identity
 from uth_core.api.v1.errors import session_problem
@@ -66,3 +66,14 @@ async def put_account(
         return _response(request, await accounts.link(user_id, credentials))
     except SessionError as exc:
         return session_problem(request, exc)
+
+
+@router.delete("/account", operation_id="delete_account", status_code=204)
+async def delete_account(
+    request: Request,
+    user: Annotated[Identity, Depends(identity)],
+    revision: Annotated[AwareDatetime, Header(alias="X-Account-Revision")],
+) -> Response:
+    if not await request.app.state.retention.delete_account(user, revision):
+        raise HTTPException(409)
+    return Response(status_code=204)

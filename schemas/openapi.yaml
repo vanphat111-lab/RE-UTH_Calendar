@@ -6,6 +6,20 @@ security:
 - Bearer: []
 paths:
   /v1/account:
+    delete:
+      tags: [account]
+      operationId: delete_account
+      parameters:
+      - $ref: '#/components/parameters/EndUser'
+      - in: header
+        name: X-Account-Revision
+        required: true
+        schema: {type: string, format: date-time}
+      responses:
+        '204':
+          description: Đã xóa liên kết và dữ liệu cá nhân
+        default:
+          $ref: '#/components/responses/Error'
     get:
       tags:
       - account

@@ -52,7 +52,7 @@ jobs:
               and .["/v1/deadlines"].get and .["/v1/deadlines/{source}/{id}"].patch
               and .["/v1/notifications/settings"].get and .["/v1/notifications/settings"].patch
               and .["/v1/notifications/schedules/mute"].put
-              and .["/v1/donations"].post
+              and .["/v1/account"].delete and .["/v1/donations"].post
               and .["/v1/feedback"].post and .["/v1/admin/stats"].get
               and .["/v1/admin/broadcasts"].post and .["/v1/admin/weather/refresh"].post
               and .["/v1/admin/scans/portal"].post and .["/v1/admin/scans/deadlines"].post

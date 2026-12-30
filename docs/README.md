@@ -4,7 +4,7 @@
 
 24/12/2026 · Tài liệu thiết kế, chưa phải bản triển khai.
 
-**Đọc trước** — [Kiến trúc đích](architecture/system.md) · [34 operation](api/index.md) · [SSE](api/sse.md) · [ACK](api/ack.md) · [17 bảng](db/index.md) · [Migration](operations/migration.md) · [Điểm còn mở](operations/sources.md)
+**Đọc trước** — [Kiến trúc đích](architecture/system.md) · [35 operation](api/index.md) · [SSE](api/sse.md) · [ACK](api/ack.md) · [17 bảng](db/index.md) · [Migration](operations/migration.md) · [Điểm còn mở](operations/sources.md)
 
 Các file trong models ghi cả phương án đã loại. Khi có khác biệt, ưu tiên kiến trúc đích và contract ở api, db, runtime. Mọi TTL, giới hạn concurrency và retry mới là giá trị thử nghiệm.
 
@@ -50,7 +50,7 @@ Các file trong models ghi cả phương án đã loại. Khi có khác biệt, 
 ## REST, SSE và ACK
 
 - [REST v1 và định danh client](api/conventions.md)
-- [Danh mục 34 operation v1](api/index.md)
+- [Danh mục 35 operation v1](api/index.md)
 - [Tài khoản trường](api/account.md)
 - [Lịch ngày và tuần](api/schedules.md)
 - [Deadline Course và THNN](api/deadlines.md)

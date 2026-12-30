@@ -1,9 +1,10 @@
-# Danh mục 34 operation v1
+# Danh mục 35 operation v1
 
 [← Mục lục](../README.md) · uthCalendar / REST, SSE và ACK
 
 | Nhóm|Method|Endpoint|Đầu vào hoặc mục đích|Kết quả dự kiến |
 |---|---|---|---|---|
+| [account](account.md) | DELETE | `/v1/account` | X-Account-Revision | 204 đã xóa |
 | [account](account.md) | GET | `/v1/account` | Trạng thái đăng ký | 200 registered, updated_at |
 | [account](account.md) | PUT | `/v1/account` | username, password | 200 registered, updated_at |
 | [schedules](schedules.md) | GET | `/v1/schedules/day` | date | 200 date, classes[] |

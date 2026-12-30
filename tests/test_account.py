@@ -83,7 +83,7 @@ async def test_input_and_auth(api) -> None:
     app.state.accounts.sessions = None
     assert (await client.put(PATH, json=A)).json()["code"] == "UTH_NOT_CONFIGURED"
     assert app.state.accounts.login.calls == 0
-    assert set(app.openapi()["paths"][PATH]) == {"get", "put"}
+    assert set(app.openapi()["paths"][PATH]) == {"get", "put", "delete"}
 
 
 @db
@@ -252,3 +252,14 @@ async def test_replacement_rolls_back_after_user_deletion(
         assert not await conn.scalar(
             text("SELECT 1 FROM user_deletion_logs WHERE subject_ref=:ref"), {"ref": str(uid)}
         )
+
+
+@db
+async def test_delete_requires_current_revision(api):
+    _, client, _ = api
+    first = (await client.put(PATH, json=A)).json()["data"]["updated_at"]
+    current = (await client.put(PATH, json=B)).json()["data"]["updated_at"]
+    assert (await client.delete(PATH)).status_code == 422
+    assert (await client.delete(PATH, headers={"X-Account-Revision": first})).status_code == 409
+    assert (await client.delete(PATH, headers={"X-Account-Revision": current})).status_code == 204
+    assert (await client.delete(PATH, headers={"X-Account-Revision": current})).status_code == 409

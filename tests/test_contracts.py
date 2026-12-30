@@ -25,7 +25,7 @@ def test_api_inventory() -> None:
         for path, methods in API["paths"].items()
         for method, op in methods.items()
     }
-    assert len(rows) == len(operations) == 34
+    assert len(rows) == len(operations) == 35
     for method, path, status in rows:
         assert status in operations[method, path]["responses"]
 

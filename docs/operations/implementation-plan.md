@@ -1,10 +1,10 @@
 # Kế hoạch triển khai Backend Core
 
-[Workspace](../../README.md) · [Quy ước Git](../development.md) · [34 operation](../api/index.md) · [Nghiệm thu](tests.md)
+[Workspace](../../README.md) · [Quy ước Git](../development.md) · [35 operation](../api/index.md) · [Nghiệm thu](tests.md)
 
 **Mục tiêu hiện tại** là hoàn thành Core độc lập với mọi frontend. Core chạy một process cùng PostgreSQL, phục vụ REST, SSE và ACK. Dùng client HTTP trong tests để gọi API, đọc stream và gửi kết quả giả lập. Không cần bot token, polling, renderer, callback hay mã trong src/uth_telegram. Lập kế hoạch frontend riêng sau khi Core đạt mốc 5.
 
-Đã triển khai C01–C14, đủ 34 API. Mỗi dòng tương ứng một nhánh từ dev, push các commit trực tiếp lên dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
+Đã triển khai C01–C14, 34 API và DELETE account bổ sung ở T03. Mỗi dòng tương ứng một nhánh từ dev, push các commit trực tiếp lên dev sau khi kiểm thử. Các đường dẫn code tính từ src/uth_core.
 
 ## 1. Khởi động Core và định danh
 
@@ -14,7 +14,7 @@
 | C02 | feat(core-api) | C01 | api/v1, trace_id, Problem Details, Bearer → client_id, X-End-User-Id và quyền admin. Phân biệt 401, 403, 422. Không buộc SSE và ACK có header user |
 | C03 | feat(core-users) | C02 | modules/users, modules/spam và repository. Test tạo đồng thời, cách ly client, ban trước đăng ký, hết ban. Đối chiếu ngưỡng spam ở [commit gốc](sources.md) |
 
-**C01–C14 đã có test. Tiếp theo là kiểm tra trước phát hành.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 34 operation. Không thêm SDK provider ở bước này.
+**C01–C14 đã có test. Tiếp theo là kiểm tra trước phát hành.** Dùng app factory và cấu hình test, chạy Core từ môi trường sạch. Bốn đường dẫn hạ tầng nằm ngoài 35 operation. Không thêm SDK provider ở bước này.
 
 ## 2. Liên kết tài khoản và tra cứu
 
@@ -50,7 +50,7 @@ Core chịu trách nhiệm tới khi ghi kết quả giao tin. Việc chia tin, 
 
 Nhánh **feat(core-release-checks)** sau C10–C14. Chỉ đưa dev lên main khi đạt các tiêu chí sau.
 
-- [ ] Đối chiếu **route thực tế** và schema của request, response, quyền, mã lỗi với OpenAPI. Đủ 7 operation tra cứu và tài khoản, 5 notification/SSE/ACK, 9 Calendar, 2 retention, 1 donate, 1 feedback, 9 admin.
+- [ ] Đối chiếu **route thực tế** và schema của request, response, quyền, mã lỗi với OpenAPI. Đủ 8 operation tra cứu và tài khoản, 5 notification/SSE/ACK, 9 Calendar, 2 retention, 1 donate, 1 feedback, 9 admin.
 - [ ] Chạy [bộ nghiệm thu Core](tests.md) với PostgreSQL tạm, fixture UTH và provider giả. Kiểm thử mất kết nối, restart, trace từ HTTP đến job và delivery. Ghi riêng hành vi provider chưa xác minh thực tế.
 - [ ] Cung cấp Compose Core + PostgreSQL, env mẫu và hướng dẫn chạy sạch. Đo p95, tuổi job lâu nhất, pool và 429 khi mô phỏng 19h thứ Hai.
 - [ ] Diễn tập [migration và rollback](migration.md) trên bản sao với side effect ngoài bị tắt. Ghi rõ dữ liệu chưa đối soát trước khi chuyển production. Phát hành Core và chuyển traffic production là hai bước riêng.

@@ -29,6 +29,22 @@ class PostgresRetention:
         self.notify = notify
         self.evict = evict
 
+    async def delete_account(self, user: Identity, expected: datetime) -> bool:
+        async with self.engine.begin() as conn:
+            uid = await conn.scalar(
+                text("""
+                SELECT u.id FROM users u JOIN school_accounts a ON a.user_id=u.id
+                WHERE u.client_id=:client AND u.external_id=:external AND a.updated_at=:expected
+                FOR UPDATE OF u,a
+            """),
+                dict(client=user.client_id, external=user.external_id, expected=expected),
+            )
+            if uid is None:
+                return False
+            await remove_user(conn, uid, "USER_REQUESTED")
+        await self.evict(uid)
+        return True
+
     async def respond(self, user: Identity, request_id: UUID, action: Action) -> bool:
         # A stale button must not recreate a deleted user via the usual spam upsert.
         async with self.engine.begin() as conn:

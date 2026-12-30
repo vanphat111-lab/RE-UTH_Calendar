@@ -43,3 +43,5 @@ PUT nhận JSON có đúng hai trường username và password không rỗng. MS
 | 502 | UTH_ACCESS_DENIED, INVALID_PORTAL_RESPONSE, INVALID_PORTAL_TOKEN, UTH_HTTP_ERROR | Kiểm tra tích hợp Portal |
 | 503 | UTH_NOT_CONFIGURED, UTH_UNAVAILABLE | Kiểm tra khóa mã hóa hoặc tình trạng nguồn |
 | 504 | UTH_TIMEOUT | Portal quá thời gian chờ |
+
+DELETE /v1/account chỉ gọi sau xác nhận. Gửi X-Account-Revision bằng updated_at từ GET gần nhất. Core trả 409 nếu liên kết đã thay đổi hoặc không tồn tại. Khi thành công trả 204, xóa dữ liệu người dùng và xếp yêu cầu tạm dừng Calendar. Xóa sự kiện đồng bộ trên lịch đích là thao tác riêng trước khi xóa user.
