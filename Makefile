@@ -14,3 +14,8 @@ format:
 	$(RUN) ruff format .
 test-db:
 	$(RUN) bash tests/postgres.sh
+
+MIGRATION_STEPS := restore preflight dry-run users calendar verify all discard-source
+.PHONY: $(addprefix migration-,$(MIGRATION_STEPS))
+$(addprefix migration-,$(MIGRATION_STEPS)): migration-%:
+	bash scripts/migration.sh $*

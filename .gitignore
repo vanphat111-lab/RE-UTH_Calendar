@@ -17,3 +17,6 @@ build/
 *.pem
 *.key
 .aws/
+
+migration-data/
+*.dump

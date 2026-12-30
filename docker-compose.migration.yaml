@@ -1,0 +1,36 @@
+# Overlay for offline transfers only. The restored copy has no published port.
+services:
+  legacy-db:
+    image: postgres:16
+    networks: [legacy]
+    environment:
+      POSTGRES_DB: legacy
+      POSTGRES_PASSWORD: ${RESTORE_ADMIN_PASSWORD:?use make migration-restore}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "legacy"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+    volumes:
+      - /var/lib/postgresql/data
+
+  legacy-import:
+    build: .
+    networks: [legacy, default]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://uth:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db/uth
+      LEGACY_DATABASE_URL: postgresql://legacy_reader:${RESTORE_READER_PASSWORD:?use make migration-restore}@legacy-db/legacy
+      CLIENT_TOKENS:
+      ENCRYPTION_KEY:
+      LEGACY_CLIENT_ID:
+      LEGACY_TIMEZONE:
+      LEGACY_ENCRYPTION_KEY:
+      LEGACY_ALLOW_CLEANUP: ${LEGACY_ALLOW_CLEANUP:-false}
+      JOBS_ENABLED: "false"
+    entrypoint: ["python", "-m", "uth_core.legacy_migration"]
+
+networks:
+  legacy:
+    internal: true
