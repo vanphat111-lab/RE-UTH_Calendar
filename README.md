@@ -38,7 +38,7 @@ uv run --env-file .env alembic upgrade head
 uv run --env-file .env alembic current
 ```
 
-Baseline chưa chuyển dữ liệu legacy. Không áp dụng lên database cũ. Xem [kế hoạch chuyển đổi](docs/operations/migration.md).
+Alembic chỉ tạo schema trên đích. Không áp dụng lên database cũ. Để chuyển user và Calendar từ legacy.dump, xem [hướng dẫn migration M01, M02, M04, M05](docs/operations/migration.md).
 
 ## Chạy Core
 

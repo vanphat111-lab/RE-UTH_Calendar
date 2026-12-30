@@ -2,25 +2,94 @@
 
 [← Mục lục](../README.md) · [Bảng đích](../db/index.md) · [Kiểm tra phát hành](implementation-plan.md)
 
-Đây là kế hoạch triển khai. Chưa chạy trên production. Nguồn chốt là [main 989aeae](https://github.com/vanphat111-lab/uthCalendar/tree/989aeae83cb04059cd3dec5269b396d021f0c958/source), gồm database.py, utils.py và ics/repository.py. Đích C14 ở 2da1453 dùng [Alembic 0001–0005](../../migrations/versions). Khi triển khai phải kiểm tra lại revision và cấu trúc thực tế của cả hai DB.
+Công cụ đã được kiểm thử với dump giả lập trên PostgreSQL tạm. Chưa chạy trên production. Nguồn chốt là [main 989aeae](https://github.com/vanphat111-lab/uthCalendar/tree/989aeae83cb04059cd3dec5269b396d021f0c958/source), gồm database.py, utils.py và ics/repository.py. Đích C14 ở 2da1453 dùng [Alembic 0001–0005](../../migrations/versions). Khi triển khai phải kiểm tra lại revision và cấu trúc thực tế của cả hai DB.
 
-## Phương án đề xuất
+## Chạy bằng Docker Compose
+
+Cần Bash, Make, OpenSSL, sha256sum, Docker Compose v2 trở lên. Chạy tại thư mục có Makefile. Chỉ phục hồi dump tin cậy do chính bạn tạo. Công cụ không gọi UTH, Telegram, payOS hoặc Caldera. Môi trường đích cần đủ dung lượng cho DB mới, bản phục hồi và các bảng tạm trong lúc đối chiếu.
+
+### 1. Sao lưu từ thư mục uthCalendar cũ
+
+Khi diễn tập, có thể để bot cũ chạy. Khi chuyển thật, ngưng nhận yêu cầu, dừng cron, đợi worker xử lý xong rồi dừng các tiến trình ghi dữ liệu. Giữ uth_db chạy cho tới khi lấy xong dump.
+
+```bash
+set -e
+umask 077
+mkdir -p backups
+file="backups/legacy-$(date +%Y%m%d-%H%M%S).dump"
+docker compose exec -T uth_db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$file"
+docker compose exec -T uth_db pg_restore -l < "$file" >/dev/null
+sha256sum "$file"
+```
+
+Chuyển file qua kênh riêng sang máy mới, đặt tại `migration-data/legacy.dump` với quyền 600, đối chiếu SHA-256. Sau bước này chỉ cần bản dump và cấu hình. Khi chuyển máy cần duy trì dữ liệu của Caldera riêng.
+
+### 2. Chuẩn bị đích sạch
+
+Dùng .env của Core. Xem [.env.example](../../.env.example). Đặt POSTGRES_PASSWORD dạng hex, CLIENT_TOKENS, ENCRYPTION_KEY và các biến sau.
+
+| Biến | Giá trị |
+|---|---|
+| LEGACY_CLIENT_ID | Khóa client trong CLIENT_TOKENS, ví dụ telegram |
+| LEGACY_TIMEZONE | Múi giờ ghi TIMESTAMP trong DB cũ, ví dụ UTC hoặc Asia/Ho_Chi_Minh. Phải xác minh trước |
+| LEGACY_ENCRYPTION_KEY | Để trống nếu dùng chung khóa. Khi đổi khóa, điền khóa cũ ở đây và khóa mới ở ENCRYPTION_KEY |
+| LEGACY_ALLOW_CLEANUP | Giữ false trong lúc kiểm tra. Chỉ đặt true khi đã đối soát toàn bộ lệnh xóa ở Caldera |
+
+Dùng project riêng cho diễn tập. Thay tên project khi chuyển thật và giữ đúng tên trong mọi lệnh sau, kể cả khi khởi động Core. Kiểm tra các project bằng `docker compose ls` trước khi chọn. Không chạy Alembic trên DB cũ.
+
+```bash
+export COMPOSE_PROJECT_NAME=reuth_rehearsal
+docker compose up -d --wait db
+docker compose run --rm --build migrate
+make migration-restore
+make migration-preflight
+make migration-dry-run
+```
+
+Dịch vụ migrate chỉ chạy Alembic. Lệnh restore chạy PostgreSQL 16 cô lập trong mạng nội bộ, pg_restore một transaction, tạo tài khoản đọc và build image công cụ từ source. Không công khai cổng DB. Các khóa tạm trong migration-data phải được bảo vệ cùng bản backup. Không chạy song song nhiều project dùng chung thư mục migration-data.
+
+Preflight và dry-run cùng kiểm tra đầy đủ snapshot, kiểu dữ liệu, ràng buộc Calendar, thông tin đăng nhập và đích. Cả hai dùng bảng tạm theo kết nối, không ghi vào bảng nghiệp vụ hay tăng sequence. Báo cáo JSON tại `migration-data/reports/` được thay thế mỗi lần chạy. Kiểm tra counts, null_preferences, pending_retention, delete_pending và requires_cleanup_review trước khi ghi.
+
+### 3. Nhập dữ liệu và đối soát
+
+```bash
+make migration-users
+make migration-calendar
+make migration-verify
+```
+
+Hoặc dùng `make migration-all` sau khi DB đích đã lên revision 0005. Lệnh này phục hồi hoặc dùng lại đúng bản dump đã phục hồi, chạy apply và verify. Để thử lại sau khi gián đoạn, giữ nguyên project, cấu hình và dump. Khi đổi code, chạy lại migration-restore để build lại image. Dịch vụ Core của project phải dừng, kể cả khi JOBS_ENABLED=false. Tự kiểm tra các tiến trình khác có thể ghi vào cùng database.
+
+| Mã lỗi | Xử lý |
+|---|---|
+| INVALID_CREDENTIALS | Xác minh khóa cũ và tính toàn vẹn dữ liệu, không bỏ qua tài khoản lỗi |
+| WRONG_REVISION, TARGET_NOT_EMPTY, UNEXPECTED_JOBS | Kiểm tra project và DB. Chọn đích sạch hoặc đúng đích đang chuyển |
+| SNAPSHOT_CHANGED, MISMATCH_* | Dừng để đối chiếu nguồn và đích. Không xóa checkpoint để ép chạy lại |
+| REVIEW_PENDING_DELETIONS | Đối soát lệnh xóa trước khi cho phép nhập. Không có lệnh xóa bên ngoài nào được gửi bởi công cụ |
+| USERS_REQUIRED, INCOMPLETE | Hoàn tất M02 rồi M04 trước khi verify |
+
+Chỉ nghiệm thu khi verify trả PASS, remaining_users bằng 0 và calendar_done bằng true. Verify áp dụng **trước khi mở hệ thống**, vì sau đó job, phiên đăng nhập và dữ liệu thực có thể thay đổi. Khởi động thử với `JOBS_ENABLED=false docker compose up -d --build --wait core` khi không có Core khác dùng cổng 8080. Đối soát quyền và dữ liệu mẫu trước khi mở frontend và worker. Với bản diễn tập, giữ cách ly dịch vụ ngoài.
+
+Sau khi xác nhận có bản backup an toàn, có thể dùng `make migration-discard-source` để bỏ container và volume ẩn danh của bản phục hồi. Lệnh này giữ nguyên file dump, báo cáo, khóa tạm và volume pgdata đích. Không dùng docker compose down -v để dọn bản phục hồi. Giữ các file nhạy cảm có thời hạn và xóa an toàn khi kết thúc thời gian quay lui.
+
+## Cách triển khai
+
 
 Dùng một database PostgreSQL mới và một công cụ chuyển dữ liệu chạy một lần, tách khỏi startup của Core. Hai schema cùng có bảng users nhưng khác khóa chính. Chỉ chạy Alembic trên đích trống đã xác minh, tuyệt đối tránh chạy trên DB cũ. Dùng tài khoản chỉ đọc cho nguồn và quyền ghi giới hạn cho đích. Giữ DB nguồn để quay lui.
 
-Đề xuất nhánh local `feat(core-user-migration)`, chia commit theo các bước sau.
+Công cụ Python 3.13 dùng asyncpg và Cipher của Core. Các bước thực hiện gồm
 
 | Bước | Công việc | Điều kiện hoàn thành |
 |---|---|---|
 | M01 · Kiểm kê | So sánh cột, kiểu, ràng buộc, revision, timezone, key và số dòng. Nhận diện DB trùng nhau, đích có dữ liệu, client chưa cấu hình | Báo cáo dry-run chỉ chứa số lượng theo nhóm và mã lỗi. Dừng trước khi ghi nếu sai nguồn, sai khóa hoặc đích không an toàn |
-| M02 · Tài khoản | Chuyển users, school_accounts, user_preferences, user_retention và bảng đối chiếu ID trong vùng tạm riêng | Một chat_id hợp lệ có đúng một bộ bốn dòng. Chạy lại và phục hồi sau lỗi giữa batch cho cùng kết quả |
+| M02 · Tài khoản | Chuyển users, school_accounts, user_preferences, user_retention và đối chiếu ID qua cặp client_id, external_id | Một chat_id hợp lệ có đúng một bộ bốn dòng. Chạy lại và phục hồi sau lỗi giữa batch cho cùng kết quả |
 | M04 · Calendar | Chuyển subscription, event, alias, duplicate, coverage, job scan, cleanup và sequence | Giữ UID, version và opt-in. Không gửi lại sự kiện đã published |
 | M05 · Diễn tập | Chạy trên PostgreSQL tạm với fixture, sau đó bản sao có kiểm soát. Đo thời gian import, verify, khôi phục | Có biên bản đối soát, thời gian dừng dự kiến và một lần quay lui thành công |
 
 ### Cơ chế chạy lại
 
-- Thiết kế CLI có các chế độ `preflight`, `dry-run`, `apply`, `verify`. Mặc định chỉ đọc. Cấp DSN và khóa qua secret, tránh đối số dòng lệnh, log, file CSV hoặc Git. Cấm log tham số SQL chứa dữ liệu người dùng.
-- Mỗi lần chạy gắn với snapshot, revision và client cụ thể. Đọc theo khóa chat_id có thứ tự ổn định. Ghi theo lô giới hạn, commit cả bốn bảng, mapping và checkpoint trong cùng transaction. ID do DB đích sinh, lấy lại bằng RETURNING. Giữ mapping có giới hạn truy cập tới khi hết thời gian rollback.
+- CLI `python -m uth_core.legacy_migration` yêu cầu chỉ rõ chế độ. Khi chạy ngoài Compose, đặt LEGACY_DATABASE_URL dạng postgresql:// với quyền đọc và DATABASE_URL của Core. Cấp DSN và khóa qua secret, tránh đối số dòng lệnh, log, file CSV hoặc Git. Cấm log tham số SQL chứa dữ liệu người dùng.
+- Mỗi lần chạy gắn với snapshot, revision và client cụ thể. Đọc theo khóa chat_id có thứ tự ổn định. Ghi từng lô tối đa 500 tài khoản, commit cả bốn bảng và legacy_import.checkpoint trong cùng transaction. Ghép ID do DB sinh qua cặp client_id, external_id. M04 ghi toàn bộ Calendar trong một transaction, kiểm tra EXCEPT ALL hai chiều.
 - Chỉ resume đúng snapshot và đích đã tạo cho lần chạy đó. Khi gặp khóa đã tồn tại, đối chiếu ID và nội dung đã ghi. Dừng nếu khác. Không dùng PUT /v1/account vì đường này đăng nhập trường và có thể thay thế tài khoản. Lần chuyển thật dùng đích sạch, tách khỏi lần diễn tập.
 
 ## Ánh xạ dữ liệu
@@ -44,8 +113,8 @@ Chỉ thực hiện M01 → M02 → M04 → M05. Công cụ chuyển dữ liệu
 
 ### Retention và quyền sở hữu tại M02
 
-- Hệ cũ không lưu bằng chứng giao trong retention_requested_at. Không dùng trường này làm delivered_at. Đề xuất đưa các yêu cầu cũ vào danh sách cấp lại riêng, tạo UUID mới bằng luồng C12 cho đúng nhóm, tránh request-all ảnh hưởng người khác. Đảm bảo không trùng đợt maintenance đầu tiên. Chỉ bắt đầu 48 giờ sau ACK thành công. Không suy diễn số lần bị block. Chưa bật cleanup khi chưa đối chiếu xong và frontend chưa hỗ trợ nút mới.
-- Code cũ cập nhật thông tin đăng nhập ngay trên chat_id. Nếu từng đổi MSSV, không thể suy ra quyền sở hữu Calendar chỉ từ chat_id. Cách ly trường hợp nghi ngờ, đặc biệt khi có dấu hiệu đổi chủ liên kết. Không tự động gắn lại dữ liệu cũ.
+- Hệ cũ không lưu bằng chứng giao trong retention_requested_at. Không dùng trường này làm delivered_at. M02 tạo UUID mới và một job C12 duy nhất cho nhóm có retention_requested_at. Đảm bảo không trùng đợt maintenance đầu tiên. Chỉ bắt đầu 48 giờ sau ACK thành công. Không suy diễn số lần bị block. Chưa bật cleanup khi chưa đối chiếu xong và frontend chưa hỗ trợ nút mới.
+- Code cũ cập nhật thông tin đăng nhập ngay trên chat_id. Nếu từng đổi MSSV, không thể suy ra quyền sở hữu Calendar chỉ từ chat_id. Công cụ ghép theo chat_id. Người vận hành phải xác minh các trường hợp nghi ngờ trước khi nhập vì dump thiếu lịch sử đổi chủ.
 
 ### Calendar và tác vụ ngoài
 
