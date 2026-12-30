@@ -181,6 +181,9 @@
       "properties": {
         "message": {
           "type": "string"
+        },
+        "sender_id": {
+          "type": "string"
         }
       }
     },
