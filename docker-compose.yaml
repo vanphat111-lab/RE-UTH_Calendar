@@ -45,6 +45,26 @@ services:
       timeout: 4s
       retries: 12
 
+  caldera:
+    # Caldera Lite 5c31440 was published under the original package name.
+    image: ${CALDERA_IMAGE:-ghcr.io/vanphat111-lab/caldera:0.1.0}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_PATH: /data/caldera.sqlite
+      LOG_LEVEL: ${CALDERA_LOG_LEVEL:-info}
+      PORT: "3000"
+    volumes:
+      - caldera_data:/data
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/readyz').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging: *logging
+
   telegram:
     image: ${TELEGRAM_IMAGE:-ghcr.io/vanphat111-lab/re-uth_calendar-telegram:latest}
     restart: unless-stopped
@@ -65,3 +85,4 @@ services:
 volumes:
   pgdata:
   telegram_state:
+  caldera_data:

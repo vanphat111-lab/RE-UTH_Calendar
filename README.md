@@ -44,6 +44,8 @@ Alembic chỉ tạo schema trên đích. Không áp dụng lên database cũ. Đ
 
 Chỉ cần `docker-compose.yaml` và `.env` trên máy chủ khi các image đã phát hành. Nếu chuyển từ hệ thống cũ, hãy [chạy migration và kiểm tra dữ liệu](docs/operations/migration.md) trước khi mở bot.
 
+Compose chính có [Caldera Lite](#caldera-lite) để đồng bộ lịch. Trên máy mới, tạo hai khóa riêng và khởi tạo ứng dụng trước khi chạy toàn bộ dịch vụ. File .env được chia sẻ với cả Caldera, Core và Telegram.
+
 Đặt `CLIENT_TOKENS='{"telegram":"TOKEN_RIENG"}'`, `TELEGRAM_CORE_TOKEN` bằng cùng token và `TELEGRAM_BOT_TOKEN` từ BotFather. Thay TOKEN_RIENG bằng chuỗi ngẫu nhiên. Đặt ENCRYPTION_KEY bằng khóa Fernet để liên kết UTH. Dừng poller cũ trước khi dùng lại token bot.
 
 Dùng Docker Compose v2 trên database mới. Sao chép .env.example thành .env nếu chưa có và đặt POSTGRES_PASSWORD bằng kết quả `openssl rand -hex 32`. Compose tự dựng DATABASE_URL trỏ tới db nội bộ. DATABASE_URL trong .env dành cho chạy trực tiếp.
@@ -173,6 +175,19 @@ curl -i "${headers[@]}" -X PUT "$BASE/schedules/mute" \
 Xem [quy tắc thông báo](docs/components/notification.md) và [hợp đồng API](docs/api/notifications.md). Chạy `PYTEST_ADDOPTS=tests/test_notifications.py make test-db` để thử bằng dữ liệu giả.
 
 ## C11 · Calendar và Caldera Lite
+
+### Caldera Lite
+
+Compose dùng `ghcr.io/vanphat111-lab/caldera:0.1.0` theo commit `5c31440` của Caldera Lite. SQLite nằm trong volume `caldera_data`. API chỉ mở ở `127.0.0.1:3000`. Core trong Compose dùng `CALDERA_API_URL=http://caldera:3000`.
+
+Với bản cài mới, chạy `openssl rand -hex 32` hai lần, lưu hai giá trị khác nhau vào `CALDERA_ENCRYPTION_KEY` và `STATE_HMAC_SECRET` trong .env. Đặt `PUBLIC_BASE_URL=http://localhost:3000` để thử local hoặc URL HTTPS công khai qua reverse proxy cho OAuth. Chỉ tạo ứng dụng một lần trên SQLite mới.
+
+```bash
+docker compose up -d --wait caldera
+docker compose exec -T caldera /nodejs/bin/node dist/db/seed.js "ReUTH" "admin@example.com"
+```
+
+Giữ bí mật dòng API Key và lưu giá trị vào `CALDERA_API_KEY` trong .env. Chạy `docker compose up -d --wait` để nạp cấu hình. Khi chuyển máy, phục hồi SQLite cùng khóa mã hóa, HMAC và API key gốc trước khi khởi động. Dump PostgreSQL của UTH không chứa tài khoản provider của Caldera. Tạo ứng dụng mới sẽ dùng vùng dữ liệu riêng.
 
 Đặt `CALDERA_API_URL` là URL gốc Core truy cập được, bỏ phần /v1. Đặt `CALDERA_API_KEY` bằng khóa ứng dụng Caldera. Google và Microsoft cần thêm `CALDERA_REDIRECT_URI` trỏ về frontend sau OAuth. Dùng HTTPS khi đi qua mạng ngoài. Không đặt mật khẩu iCloud trong .env. Core chạy được khi chưa cấu hình Caldera.
 
