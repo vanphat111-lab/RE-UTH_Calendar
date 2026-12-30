@@ -2,7 +2,7 @@
 
 [Kế hoạch Backend Core](docs/operations/implementation-plan.md)
 
-Workspace Python 3.13 cho Core và Telegram. Core có app factory, health check và migration. Các API nghiệp vụ đang phát triển.
+Workspace Python 3.13 cho Core và Telegram. Core có app factory, health check và migration. Frontend Telegram dùng aiogram 3 và chạy trong tiến trình riêng.
 
 ## Khởi tạo
 
@@ -60,7 +60,7 @@ PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app 
 
 ## Backend Core
 
-App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 34/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE, ACK, chín thao tác Calendar, sáu thao tác retention, tạo link donate, góp ý và năm thao tác quản trị khác.
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 35/35 operation trong schemas/openapi.yaml, gồm ba thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE, ACK, chín thao tác Calendar, sáu thao tác retention, tạo link donate, góp ý và năm thao tác quản trị khác.
 
 CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
 
@@ -242,3 +242,7 @@ Khi lấy lịch tuần, `schedule.week` có thể đi kèm `schedule.day` để
 Cấu hình `ADMIN_IDS` theo từng client. Ví dụ với client telegram, đặt `ADMIN_IDS={"telegram":["123456"]}`. Bật `JOBS_ENABLED=true` để worker xử lý các lệnh quản trị. Quét lịch và deadline cần `ENCRYPTION_KEY`, cập nhật thời tiết cần `WEATHER_API_KEY`. C14 dùng các bảng hiện có.
 
 Xem [API quản trị](docs/api/admin.md) và [góp ý](docs/api/feedback.md). Lệnh quét và broadcast có thể đưa tin thật vào hàng đợi của toàn bộ client.
+
+## Telegram v2
+
+Xem [kế hoạch, cấu hình bot và hướng dẫn chạy thử](docs/components/telegram.md). Frontend aiogram 3 chạy độc lập qua REST và SSE. Compose mặc định chỉ chạy Core. Muốn chạy Telegram, dùng thêm docker-compose.telegram.yaml và profile telegram. Dùng riêng một bot và client thử nghiệm trước khi chuyển production.

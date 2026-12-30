@@ -1,0 +1,9 @@
+**
+!Dockerfile.telegram
+!pyproject.toml
+!uv.lock
+!src/
+!src/uth_telegram/
+!src/uth_telegram/**
+**/__pycache__
+**/*.pyc
