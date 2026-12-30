@@ -31,19 +31,26 @@ REMINDER = "notifications.prepare"
 class Slot:
     start: datetime
     source: Literal["portal", "course", "thnn"]
+    batch: str | None = None
 
     @property
     def target(self) -> date:
-        tomorrow = self.source == "portal" and self.start.hour == 19
+        tomorrow = self.batch is None and self.source == "portal" and self.start.hour == 19
         return self.start.date() + timedelta(days=int(tomorrow))
 
     @property
     def expires(self) -> datetime:
+        if self.batch:
+            return (self.start + timedelta(days=1)).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
         # Stop before the next reminder or the end of the local day.
         return self.start + timedelta(hours={5: 7, 12: 5, 17: 2, 19: 5}[self.start.hour])
 
     @property
     def key(self) -> str:
+        if self.batch:
+            return f"{REMINDER}:{self.source}:admin:{self.batch}"
         return f"{REMINDER}:{self.source}:{self.start.isoformat()}"
 
 

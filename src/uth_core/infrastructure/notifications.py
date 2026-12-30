@@ -2,7 +2,7 @@ import json
 from datetime import date
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from uth_core.infrastructure.delivery import PostgresDeliveries
 from uth_core.modules.delivery import Delivery
@@ -70,32 +70,37 @@ class PostgresNotifications:
     async def plan(self, slot: Slot) -> bool:
         # One statement per source. No in-memory list of accounts or per-user round trips.
         async with self.engine.begin() as conn:
-            result = await conn.execute(
-                text(
-                    """
-                INSERT INTO background_jobs
-                    (id,user_id,type,payload,status,deduplication_key,max_attempts,run_at,trace_id)
-                SELECT gen_random_uuid(),u.id,:kind,CAST(:payload AS jsonb),'PENDING',
-                       concat(CAST(:key AS text),':',u.id),3,:start,replace(gen_random_uuid()::text,'-','')
-                FROM users u JOIN school_accounts a ON a.user_id=u.id
-                JOIN user_preferences p ON p.user_id=u.id
-                WHERE u.client_id=ANY(CAST(:clients AS text[])) AND
-            """
-                    + ELIGIBLE
-                    + """
-                ON CONFLICT (deduplication_key) DO NOTHING
-            """
+            return await self.plan_on(conn, slot, self.clients) > 0
+
+    async def plan_on(self, conn: AsyncConnection, slot: Slot, clients: list[str]) -> int:
+        result = await conn.execute(
+            text(
+                """
+            INSERT INTO background_jobs
+                (id,user_id,type,payload,status,deduplication_key,max_attempts,run_at,trace_id)
+            SELECT gen_random_uuid(),u.id,:kind,CAST(:payload AS jsonb),'PENDING',
+                   concat(CAST(:key AS text),':',u.id),3,:start,replace(gen_random_uuid()::text,'-','')
+            FROM users u JOIN school_accounts a ON a.user_id=u.id
+            JOIN user_preferences p ON p.user_id=u.id
+            WHERE u.client_id=ANY(CAST(:clients AS text[])) AND
+        """
+                + ELIGIBLE
+                + """
+            ON CONFLICT (deduplication_key) DO NOTHING
+        """
+            ),
+            dict(
+                kind=REMINDER,
+                key=slot.key,
+                start=slot.start,
+                clients=clients,
+                payload=json.dumps(
+                    dict(source=slot.source, start=slot.start.isoformat(), batch=slot.batch)
                 ),
-                dict(
-                    kind=REMINDER,
-                    key=slot.key,
-                    start=slot.start,
-                    clients=self.clients,
-                    payload=json.dumps(dict(source=slot.source, start=slot.start.isoformat())),
-                    **params(slot),
-                ),
-            )
-            return result.rowcount > 0
+                **params(slot),
+            ),
+        )
+        return result.rowcount
 
     async def eligible(self, uid: int, slot: Slot) -> bool:
         async with self.engine.connect() as conn:

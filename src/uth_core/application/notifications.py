@@ -42,7 +42,7 @@ class Reminders:
         if uid is None or source not in ("portal", "course", "thnn"):
             raise PermanentFailure()
         start = datetime.fromisoformat(job.payload["start"]).astimezone(SCHOOL_TZ)
-        slot = Slot(start, source)
+        slot = Slot(start, source, job.payload.get("batch"))
         if datetime.now(UTC) >= slot.expires or not await self.store.eligible(uid, slot):
             return
         try:
