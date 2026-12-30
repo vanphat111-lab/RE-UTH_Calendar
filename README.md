@@ -60,7 +60,7 @@ PYTHONPATH=src uv run --env-file .env uvicorn uth_core.bootstrap.app:create_app 
 
 ## Backend Core
 
-App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 28/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE, ACK, chín thao tác Calendar, sáu thao tác retention và tạo link donate.
+App hiện phục vụ /healthz, /readyz, /docs và /openapi.json. Core đã triển khai 34/34 operation trong schemas/openapi.yaml, gồm hai thao tác tài khoản, lịch ngày, lịch tuần, trạng thái hệ thống, hai thao tác deadline, ba thao tác cài đặt thông báo, SSE, ACK, chín thao tác Calendar, sáu thao tác retention, tạo link donate, góp ý và năm thao tác quản trị khác.
 
 CLIENT_TOKENS là JSON ánh xạ client_id sang Bearer token riêng. ADMIN_IDS ánh xạ client_id sang danh sách external_id dạng chuỗi. Mặc định cả hai là đối tượng rỗng. Không commit .env. Chỉ cấp token cho frontend tin cậy vì frontend xác nhận X-End-User-Id.
 
@@ -236,3 +236,9 @@ docker compose logs --no-log-prefix core |
 | `http.completed` | Tổng thời gian Core xử lý. Với /healthz và /readyz, HTTP 200 chỉ xuất hiện khi đặt LOG_LEVEL=DEBUG. |
 
 Khi lấy lịch tuần, `schedule.week` có thể đi kèm `schedule.day` để bổ sung giờ thiếu. Riêng `operation=status`, Portal trả 401 vẫn xác nhận được kết nối vì phép kiểm tra không gửi phiên.
+
+## C14 · Quản trị và góp ý
+
+Cấu hình `ADMIN_IDS` theo từng client. Ví dụ với client telegram, đặt `ADMIN_IDS={"telegram":["123456"]}`. Bật `JOBS_ENABLED=true` để worker xử lý các lệnh quản trị. Quét lịch và deadline cần `ENCRYPTION_KEY`, cập nhật thời tiết cần `WEATHER_API_KEY`. C14 dùng các bảng hiện có.
+
+Xem [API quản trị](docs/api/admin.md) và [góp ý](docs/api/feedback.md). Lệnh quét và broadcast có thể đưa tin thật vào hàng đợi của toàn bộ client.

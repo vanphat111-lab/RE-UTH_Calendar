@@ -7,6 +7,8 @@ import yaml
 from jsonschema import Draft202012Validator, ValidationError
 from openapi_spec_validator import validate
 
+from uth_core.bootstrap.app import create_app
+
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 SCHEMAS = ROOT / "schemas"
@@ -26,6 +28,24 @@ def test_api_inventory() -> None:
     assert len(rows) == len(operations) == 34
     for method, path, status in rows:
         assert status in operations[method, path]["responses"]
+
+
+def test_runtime_operations(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg:///test")
+
+    def operations(spec: dict) -> dict:
+        return {
+            (method, path): (
+                op["operationId"],
+                sorted(k for k in op["responses"] if k.startswith("2")),
+            )
+            for path, methods in spec["paths"].items()
+            if path.startswith("/v1/")
+            for method, op in methods.items()
+            if method in {"post", "get", "put", "patch", "delete"}
+        }
+
+    assert operations(create_app().openapi()) == operations(API)
 
 
 def test_delivery() -> None:
