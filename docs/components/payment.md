@@ -12,7 +12,7 @@ Giữ nhịp kiểm tra cũ 10 giây, tối đa 90 retry theo task. Khi PAID t�
 
 Không tạo lại giao dịch khi timeout. Xử lý đơn hủy và hết lượt kiểm tra. Không thêm lịch sử thanh toán độc lập.
 
-## C13 trong Core
+## Tạo và kiểm tra đơn
 
 Dùng [SDK Python của payOS](https://github.com/payOSHQ/payos-lib-python) bản 1.1.1 với AsyncPayOS, timeout 10 giây, max_retries bằng 0. Giữ quy tắc trong payosService.py ở commit 989aeae của UTH Calendar. Mã đơn bằng giây Unix chia lấy dư 100000000, thời điểm hết hạn sau 900 giây. Bỏ ký tự @ trong username và giới hạn mô tả 25 ký tự. Hai URL hủy và quay lại đều là https://t.me/uth_calendar_bot. API trả checkout URL theo [hợp đồng donate](../api/donations.md).
 

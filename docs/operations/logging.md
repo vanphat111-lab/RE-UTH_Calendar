@@ -1,21 +1,41 @@
-# Structured logging và trace xuyên dịch vụ
+# Theo dõi Core và xử lý lỗi
 
-[← Mục lục](../README.md) · uthCalendar / Vận hành và bàn giao
+[Triển khai](deployment.md) · [API và mã lỗi](../api/conventions.md)
 
-structlog và logging đi qua bộ xử lý context, lọc bí mật trước QueueHandler. QueueListener dùng thread trong cùng process, ghi console dễ đọc ra stdout và JSON Lines vào RotatingFileHandler. Mỗi service một thư mục logs riêng. Đề xuất 20 MiB mỗi file, 5 bản cũ, Docker local 10m × 3. Giới hạn queue và kiểm soát log bị bỏ nếu quá tải. Không cần Grafana, Loki hay Collector.
-
-DEBUG cho chi tiết, INFO cho kết quả bình thường, WARNING cho lỗi phục hồi, ERROR cho thao tác thất bại, CRITICAL khi không phục vụ được. Đặt tên domain.operation.state. Log stack trace một lần tại ranh giới chịu trách nhiệm. Tổng hợp lỗi qua code thay vì ghi raw response.
-
-```json
-{"timestamp":"2026-12-24T01:00:00.000Z","level":"info","service":"core","module":"schedules","event":"schedule.fetch.completed","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","span_id":"00f067aa0ba902b7","duration_ms":734,"records":3}
-```
-
-Tạo contextvars mới cho mỗi request, job và delivery. Gắn context trước khi chuyển thread. Dùng traceparent trên HTTP nội bộ. Mỗi message SSE có trace_id nghiệp vụ riêng, tránh dùng ID của stream cho mọi việc. Lưu liên kết trace khi enqueue, gắn request_id, job_id, delivery_id, attempt_id hoặc batch_id theo luồng. Không truyền thông tin nội bộ cho trường. Kiểm chứng Caldera thực sự tiếp tục trace, nếu chưa thì đối chiếu bằng batch_id.
-
-Không ghi MSSV, Telegram ID thật, password, token, cookie, OAuth code, URL nhạy cảm, payload thô hay locals. Kiểm tra access log Uvicorn, HTTPX và SQLAlchemy. Chỉ cho phép field cần thiết.
+Core ghi JSON ra stdout. Compose dùng logging driver `local`, xoay tối đa 3 file 10 MB cho mỗi dịch vụ ứng dụng. Không cần mount thư mục log.
 
 ```bash
-docker compose logs | grep -F '4bf92f3577b34da6a3ce929d0e0e4736'
-jq -s 'map(select(.trace_id == "4bf92f3577b34da6a3ce929d0e0e4736")) | sort_by(.timestamp)[]' logs/*/application.jsonl
-jq -c 'select(.level == "error" or .duration_ms > 3000 or .upstream_status == 429)' logs/*/application.jsonl
+docker compose ps -a
+docker compose logs -f --tail=100 core telegram caldera
 ```
+
+Tìm theo `X-Trace-Id` lấy từ response. Dùng jq để bỏ các dòng khởi động của Uvicorn và các lần kiểm tra sức khỏe.
+
+```bash
+TRACE=4bf92f3577b34da6a3ce929d0e0e4736
+docker compose logs --no-log-prefix core | grep -F "$TRACE"
+docker compose logs -f --no-log-prefix core |
+  jq -Rrc --unbuffered 'fromjson? | select(.route != "/readyz" and .route != "/healthz")'
+```
+
+| Dấu hiệu | Kiểm tra |
+|---|---|
+| `uth.session.hit` | `source` cho biết phiên lấy từ RAM hay DB. Đây là phiên đăng nhập, dữ liệu học vẫn được lấy từ trường |
+| `uth.request.completed` hoặc `uth.request.failed` | Ghép `provider`, `operation`, `upstream_status` và `duration_ms` với `http.completed` cùng trace. Một lần làm mới phiên có thể dẫn tới nhiều request |
+| Deadline trả 200 nhưng trống | Đọc riêng `course.status` và `thnn.status` trước khi kết luận không có bài |
+| HTTP 429 | Xem `code` và `Retry-After`. Cả request làm mới giao diện cũng có thể tính vào hạn mức |
+| OAuth trả 503 | Kiểm tra `CALDERA_API_URL`, `CALDERA_API_KEY`, `CALDERA_REDIRECT_URI` và cấu hình provider |
+| Đồng bộ 202 nhưng chưa thấy lịch | Kiểm tra `JOBS_ENABLED`, nguồn đang bật, lịch đích, [khung quét](../runtime/scheduler.md) và trạng thái Caldera |
+| Không nhận nhắc | Kiểm tra cờ người dùng, ngày mute, worker, `TELEGRAM_SSE` và [ACK](../api/ack.md) |
+
+Đếm trạng thái trong DB mà không in nội dung người dùng.
+
+```bash
+docker compose exec -T db psql -U uth -d uth <<'SQL'
+SELECT type, status, count(*) FROM background_jobs GROUP BY 1, 2;
+SELECT status, count(*) FROM notification_deliveries GROUP BY 1;
+SELECT source, published, count(*) FROM calendar_events GROUP BY 1, 2;
+SQL
+```
+
+Khi báo lỗi, chỉ gửi mốc giờ, phiên bản, mã HTTP, mã lỗi và trace ID. Che thông tin cá nhân, URL OAuth, token, cookie và mật khẩu. Không đăng toàn bộ `docker inspect`, `docker compose config` hoặc file môi trường.

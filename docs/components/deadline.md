@@ -12,8 +12,8 @@ Các lượt đọc đồng thời chỉ chia sẻ request Moodle đang chạy k
 
 Core không giữ hạn trong RAM sau GET. PATCH đánh dấu mới dùng quy tắc chưa biết hạn. Lần GET tiếp theo thấy lại mục đó sẽ bổ sung hạn và tính lại thời điểm dọn. Dấu hoàn thành đã lưu và hạn dọn của nó tồn tại qua restart.
 
-C07 cung cấp `app.state.deadlines.cleanup(now)` nhận thời gian có múi giờ, trả số dấu đã xóa. C08 gọi định kỳ vào 03:00 theo giờ Việt Nam. expires_at bằng max(due_at, completed_at) cộng 7 ngày. Không rõ hạn thì cộng 90 ngày từ lúc đánh dấu. Cập nhật khi quan sát gia hạn trước lúc dọn.
+Core cung cấp `app.state.deadlines.cleanup(now)` nhận thời gian có múi giờ, trả số dấu đã xóa. Scheduler gọi định kỳ vào 03:00 theo giờ Việt Nam. expires_at bằng max(due_at, completed_at) cộng 7 ngày. Không rõ hạn thì cộng 90 ngày từ lúc đánh dấu. Cập nhật khi quan sát gia hạn trước lúc dọn.
 
 ## Điều kiện kiểm thử
 
-Chỉ xóa completed_deadlines. Quét quá khứ sau cleanup sẽ mất dấu hoàn thành. Hoãn dọn legacy đến khi xử lý nguồn.
+Chỉ xóa completed_deadlines. Quét quá khứ sau cleanup sẽ mất dấu hoàn thành.

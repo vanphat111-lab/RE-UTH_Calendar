@@ -27,13 +27,13 @@ Kiểm tra quyền tại Core theo cặp client và user. Frontend giữ preview
 
 Mỗi lần request-all mới tạo đợt mới. Khi áp dụng cho từng user, thay yêu cầu cũ và tính lại 48 giờ từ lúc giao thành công tin mới nhất. Resume cùng đợt không tạo lại yêu cầu.
 
-## Quản trị retention từ C12
+## Quản trị retention
 
 Bốn API dưới /v1/admin/retention yêu cầu đúng cặp client và ID quản trị trong ADMIN_IDS. Chỉ xử lý tài khoản đã liên kết thuộc client đó. GET stats trả total, due, awaiting_delivery, awaiting_confirmation, expired, blocked và failed. Hai chỉ số cuối có thể trùng với nhóm đang chờ giao.
 
 Ba POST không cần body. request-all cấp UUID mới cho từng yêu cầu ngay trong giao dịch nhận lệnh. Worker chỉ đưa yêu cầu của đợt còn hiệu lực vào hàng đợi SSE. cleanup dọn người đã hết hạn. maintenance dọn trước rồi tạo yêu cầu cho người đủ 30 ngày chưa có yêu cầu. Sau khi hoàn thành, admin.report đếm người được dọn và các tin đã xếp hàng. Kết quả gửi tới nền tảng được ghi riêng qua ACK.
 
-## Thống kê và lệnh C14
+## Thống kê và tác vụ quản trị
 
 Bearer xác định client, X-End-User-Id xác định quản trị viên trong ADMIN_IDS của client đó. Admin có thể chưa có dòng trong users. Core trả 403 nếu sai quyền và kiểm tra lại quyền khi worker nhận lệnh.
 
@@ -50,4 +50,4 @@ Worker gửi admin.report qua SSE cho admin đã yêu cầu. Dùng job_id để 
 | admin.scans.deadlines | Tác vụ nhắc deadline 7 ngày, Course và THNN chung một tác vụ mỗi người |
 | admin.weather.refresh | Cơ sở đã lấy được dự báo mới hoặc gặp lỗi |
 
-Các lệnh quét áp dụng bộ lọc thông báo C10 theo client. Báo cáo đếm số tác vụ đã tạo trước khi worker gọi UTH. Dữ liệu lấy qua luồng gốc nên Calendar có thể cập nhật. Thời tiết trả COMPLETED, PARTIAL hoặc FAILED tùy số cơ sở thành công.
+Các lệnh quét áp dụng bộ lọc thông báo theo client. Báo cáo đếm số tác vụ đã tạo trước khi worker gọi UTH. Dữ liệu lấy qua luồng gốc nên Calendar có thể cập nhật. Thời tiết trả COMPLETED, PARTIAL hoặc FAILED tùy số cơ sở thành công.

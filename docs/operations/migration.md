@@ -1,12 +1,10 @@
 # Chuyển người dùng từ uthCalendar sang Core
 
-[← Mục lục](../README.md) · [Bảng đích](../db/index.md) · [Kiểm tra phát hành](implementation-plan.md)
-
-Công cụ đã được kiểm thử với dump giả lập trên PostgreSQL tạm. Chưa chạy trên production. Nguồn chốt là [main 989aeae](https://github.com/vanphat111-lab/uthCalendar/tree/989aeae83cb04059cd3dec5269b396d021f0c958/source), gồm database.py, utils.py và ics/repository.py. Đích C14 ở 2da1453 dùng [Alembic 0001–0005](../../migrations/versions). Khi triển khai phải kiểm tra lại revision và cấu trúc thực tế của cả hai DB.
+[← Mục lục](../README.md) · [Bảng đích](../db/index.md) · [Triển khai](deployment.md)
 
 ## Chạy bằng Docker Compose
 
-Cần Bash, Make, OpenSSL, sha256sum, Docker Compose v2 trở lên. Chạy tại thư mục có Makefile. Chỉ phục hồi dump tin cậy do chính bạn tạo. Công cụ không gọi UTH, Telegram, payOS hoặc Caldera. Môi trường đích cần đủ dung lượng cho DB mới, bản phục hồi và các bảng tạm trong lúc đối chiếu.
+Cần Bash, OpenSSL, sha256sum, Docker Compose v2 trở lên. Chạy tại thư mục có Makefile. Nếu thiếu Make, thay `make migration-restore` bằng `bash scripts/migration.sh restore` và làm tương tự cho từng lệnh. Chỉ phục hồi dump tin cậy do chính bạn tạo. Công cụ không gọi UTH, Telegram, payOS hoặc Caldera. Môi trường đích cần đủ dung lượng cho DB mới, bản phục hồi và các bảng tạm trong lúc đối chiếu.
 
 ### 1. Sao lưu từ thư mục uthCalendar cũ
 
@@ -64,7 +62,7 @@ Hoặc dùng `make migration-all` để thực hiện cả bước chuẩn bị 
 | WRONG_REVISION, TARGET_NOT_EMPTY, UNEXPECTED_JOBS | Kiểm tra project và DB. Chọn đích sạch hoặc đúng đích đang chuyển |
 | SNAPSHOT_CHANGED, MISMATCH_* | Dừng để đối chiếu nguồn và đích. Không xóa checkpoint để ép chạy lại |
 | REVIEW_PENDING_DELETIONS | Đối soát lệnh xóa trước khi cho phép nhập. Không có lệnh xóa bên ngoài nào được gửi bởi công cụ |
-| USERS_REQUIRED, INCOMPLETE | Hoàn tất M02 rồi M04 trước khi verify |
+| USERS_REQUIRED, INCOMPLETE | Chạy users rồi calendar trước khi verify |
 
 Chỉ nghiệm thu khi verify trả PASS, remaining_users bằng 0 và calendar_done bằng true. Verify áp dụng **trước khi mở hệ thống**, vì sau đó job, phiên đăng nhập và dữ liệu thực có thể thay đổi. Đặt JOBS_ENABLED=false trong .env rồi chạy thử với `docker compose up -d --wait core` khi không có Core khác dùng cổng 8080. Đối soát quyền và dữ liệu mẫu trước khi mở frontend và worker. Với bản diễn tập, giữ cách ly dịch vụ ngoài.
 
@@ -72,24 +70,10 @@ Khi chuyển thật, sau khi verify đạt và bot cũ đã dừng, giữ nguyê
 
 Sau khi xác nhận có bản backup an toàn, có thể dùng `make migration-discard-source` để bỏ container và volume ẩn danh của bản phục hồi. Lệnh này giữ nguyên file dump, báo cáo, khóa tạm và volume pgdata đích. Không dùng docker compose down -v để dọn bản phục hồi. Giữ các file nhạy cảm có thời hạn và xóa an toàn khi kết thúc thời gian quay lui.
 
-## Cách triển khai
-
-
-Dùng một database PostgreSQL mới và một công cụ chuyển dữ liệu chạy một lần, tách khỏi startup của Core. Hai schema cùng có bảng users nhưng khác khóa chính. Chỉ chạy Alembic trên đích trống đã xác minh, tuyệt đối tránh chạy trên DB cũ. Dùng tài khoản chỉ đọc cho nguồn và quyền ghi giới hạn cho đích. Giữ DB nguồn để quay lui.
-
-Công cụ Python 3.13 dùng asyncpg và Cipher của Core. Các bước thực hiện gồm
-
-| Bước | Công việc | Điều kiện hoàn thành |
-|---|---|---|
-| M01 · Kiểm kê | So sánh cột, kiểu, ràng buộc, revision, timezone, key và số dòng. Nhận diện DB trùng nhau, đích có dữ liệu, client chưa cấu hình | Báo cáo dry-run chỉ chứa số lượng theo nhóm và mã lỗi. Dừng trước khi ghi nếu sai nguồn, sai khóa hoặc đích không an toàn |
-| M02 · Tài khoản | Chuyển users, school_accounts, user_preferences, user_retention và đối chiếu ID qua cặp client_id, external_id | Một chat_id hợp lệ có đúng một bộ bốn dòng. Chạy lại và phục hồi sau lỗi giữa batch cho cùng kết quả |
-| M04 · Calendar | Chuyển subscription, event, alias, duplicate, coverage, job scan, cleanup và sequence | Giữ UID, version và opt-in. Không gửi lại sự kiện đã published |
-| M05 · Diễn tập | Chạy trên PostgreSQL tạm với fixture, sau đó bản sao có kiểm soát. Đo thời gian import, verify, khôi phục | Có biên bản đối soát, thời gian dừng dự kiến và một lần quay lui thành công |
-
-### Cơ chế chạy lại
+## Cơ chế chạy lại
 
 - CLI `python -m uth_core.legacy_migration` yêu cầu chỉ rõ chế độ. Khi chạy ngoài Compose, đặt LEGACY_DATABASE_URL dạng postgresql:// với quyền đọc và DATABASE_URL của Core. Cấp DSN và khóa qua secret, tránh đối số dòng lệnh, log, file CSV hoặc Git. Cấm log tham số SQL chứa dữ liệu người dùng.
-- Mỗi lần chạy gắn với snapshot, revision và client cụ thể. Đọc theo khóa chat_id có thứ tự ổn định. Ghi từng lô tối đa 500 tài khoản, commit cả bốn bảng và legacy_import.checkpoint trong cùng transaction. Ghép ID do DB sinh qua cặp client_id, external_id. M04 ghi toàn bộ Calendar trong một transaction, kiểm tra EXCEPT ALL hai chiều.
+- Mỗi lần chạy gắn với snapshot, revision và client cụ thể. Đọc theo khóa chat_id có thứ tự ổn định. Ghi từng lô tối đa 500 tài khoản, commit cả bốn bảng và legacy_import.checkpoint trong cùng transaction. Ghép ID do DB sinh qua cặp client_id, external_id. Bước calendar ghi toàn bộ Calendar trong một transaction, kiểm tra EXCEPT ALL hai chiều.
 - Chỉ resume đúng snapshot và đích đã tạo cho lần chạy đó. Khi gặp khóa đã tồn tại, đối chiếu ID và nội dung đã ghi. Dừng nếu khác. Không dùng PUT /v1/account vì đường này đăng nhập trường và có thể thay thế tài khoản. Lần chuyển thật dùng đích sạch, tách khỏi lần diễn tập.
 
 ## Ánh xạ dữ liệu
@@ -99,21 +83,21 @@ Công cụ Python 3.13 dùng asyncpg và Cipher của Core. Các bước thực 
 | users.chat_id TEXT | users.external_id giữ nguyên chuỗi, kể cả số 0 đầu. client_id lấy từ khóa thực tế trong CLIENT_TOKENS của frontend Telegram. Khóa duy nhất là cặp này. Hai chat cùng MSSV vẫn là hai user riêng |
 | uth_user, uth_pass | school_accounts.username_encrypted, password_encrypted dạng BYTEA. Với cùng ENCRYPTION_KEY, lưu byte UTF-8 của chuỗi Fernet gốc. Xác minh từng cặp bằng Cipher của Core trong bộ nhớ. Nếu đổi khóa, giải mã bằng khóa cũ, mã hóa lại bằng khóa mới rồi đối chiếu. Không đăng nhập hàng loạt |
 | created_at | Giữ mốc tạo user. Với TIMESTAMP cũ, xác minh TimeZone phiên ghi và dữ liệu mẫu trước khi dùng AT TIME ZONE. Không mặc định TZ của app cũng là TZ của PostgreSQL. Dùng thời điểm import cho updated_at nếu thiếu lịch sử |
-| notify_enabled, notify_deadline | user_preferences.schedule_notifications, deadline_notifications. Bảo toàn false. Đếm NULL riêng, đề xuất tắt khi thiếu giá trị để tránh gửi ngoài ý muốn |
+| notify_enabled, notify_deadline | user_preferences.schedule_notifications, deadline_notifications. Bảo toàn false. Đếm NULL riêng, tắt khi thiếu giá trị để tránh gửi ngoài ý muốn |
 | last_retention_confirmed_at | user_retention.last_confirmed_at, dự phòng bằng created_at theo logic DB cũ. Nếu cả hai thiếu, cách ly để đối soát |
 | retention_requested_at | Xử lý riêng theo mục retention bên dưới |
 
 ### Phạm vi loại trừ
 
-Chỉ thực hiện M01 → M02 → M04 → M05. Công cụ chuyển dữ liệu chỉ cần PostgreSQL và khóa mã hóa. Redis cũ vẫn thuộc hệ thống nguồn trong thời gian dự phòng quay lui.
+Công cụ chuyển dữ liệu chỉ cần PostgreSQL và khóa mã hóa. Redis cũ vẫn thuộc hệ thống nguồn trong thời gian dự phòng quay lui.
 
-- Core tạo lại phiên Portal, Course và THNN khi có nhu cầu. Không chuyển session, mute trong ngày, ban, bộ đếm spam hoặc số lần vi phạm. Cờ bật/tắt thông báo lâu dài vẫn được giữ ở M02. Người đang mute có thể nhận nhắc lại trong ngày chuyển hệ thống.
-- Không nhập completed_tasks và user_deletion_logs. Dấu hoàn thành cũ sẽ không xuất hiện trong Core. Sự kiện deadline thuộc Calendar vẫn chuyển ở M04 để giữ UID và trạng thái đồng bộ.
+- Core tạo lại phiên Portal, Course và THNN khi có nhu cầu. Không chuyển session, mute trong ngày, ban, bộ đếm spam hoặc số lần vi phạm. Cờ bật/tắt thông báo lâu dài vẫn được giữ khi nhập user. Người đang mute có thể nhận nhắc lại trong ngày chuyển hệ thống.
+- Không nhập completed_tasks và user_deletion_logs. Dấu hoàn thành cũ sẽ không xuất hiện trong Core. Sự kiện deadline thuộc Calendar vẫn chuyển trong bước calendar để giữ UID và trạng thái đồng bộ.
 - Trước khi mở traffic, kiểm tra các bảng school_sessions, completed_deadlines, user_deletion_logs trống và các trường mute, ban, spam ở giá trị mặc định. Giữ dữ liệu nguồn nguyên vẹn.
 
-### Retention và quyền sở hữu tại M02
+### Retention và quyền sở hữu tài khoản
 
-- Hệ cũ không lưu bằng chứng giao trong retention_requested_at. Không dùng trường này làm delivered_at. M02 tạo UUID mới và một job C12 duy nhất cho nhóm có retention_requested_at. Đảm bảo không trùng đợt maintenance đầu tiên. Chỉ bắt đầu 48 giờ sau ACK thành công. Không suy diễn số lần bị block. Chưa bật cleanup khi chưa đối chiếu xong và frontend chưa hỗ trợ nút mới.
+- Hệ cũ không lưu bằng chứng giao trong retention_requested_at. Không dùng trường này làm delivered_at. Bước users tạo UUID mới và một job retention duy nhất cho nhóm có retention_requested_at. Đảm bảo không trùng đợt maintenance đầu tiên. Chỉ bắt đầu 48 giờ sau ACK thành công. Không suy diễn số lần bị block. Chưa bật cleanup khi chưa đối chiếu xong và frontend chưa hỗ trợ nút mới.
 - Code cũ cập nhật thông tin đăng nhập ngay trên chat_id. Nếu từng đổi MSSV, không thể suy ra quyền sở hữu Calendar chỉ từ chat_id. Công cụ ghép theo chat_id. Người vận hành phải xác minh các trường hợp nghi ngờ trước khi nhập vì dump thiếu lịch sử đổi chủ.
 
 ### Calendar và tác vụ ngoài
@@ -129,5 +113,5 @@ Chỉ thực hiện M01 → M02 → M04 → M05. Công cụ chuyển dữ liệu
 - Fixture bắt buộc gồm chat_id có số 0 đầu, hai user cùng MSSV, khóa Fernet sai, cờ false và NULL, timezone khác nhau, retention thiếu ACK, đổi tài khoản và Calendar đã published. Mô phỏng mất kết nối giữa batch và chạy lại hai lần.
 - Đối soát theo từng nhóm bằng số lượng và kiểm tra hai chiều theo khóa. Tổng nguồn trong phạm vi phải bằng đã nhập cộng loại trừ có lý do và chờ xử lý, không đếm trùng. Yêu cầu không thiếu user hợp lệ, không trùng định danh, không lỗi giải mã, không sai cờ, không FK mồ côi, không đổi UID hay version. Chặn chuyển thật nếu còn lỗi tài khoản, quyền sở hữu hoặc nguy cơ xóa nhầm.
 - Diễn tập trên bản sao đã thử restore. Đặt JOBS_ENABLED=false, tắt frontend và cô lập kết nối ra ngoài. Kiểm tra bằng fixture và nhà cung cấp giả. Cờ worker riêng lẻ không ngăn request tương tác gọi dịch vụ thật.
-- Khi chuyển thật, dừng nhận lệnh và tạo job cũ, drain worker, ngừng ghi, chụp PostgreSQL lần cuối. Chạy lại M01, M02 và M04 rồi verify theo M05. Chỉ mở traffic sau khi kiểm tra mẫu tài khoản được phép, quyền admin, lịch ngày, deadline và trạng thái Calendar. Chỉ một poller, một scheduler và một bên gửi tại mỗi thời điểm. Bật worker sau khi xử lý các điều kiện retention, scan và cleanup.
+- Khi chuyển thật, dừng nhận lệnh và tạo job cũ, drain worker, ngừng ghi, chụp PostgreSQL lần cuối. Chạy preflight, dry-run, users, calendar rồi verify. Chỉ mở traffic sau khi kiểm tra mẫu tài khoản được phép, quyền admin, lịch ngày, deadline và trạng thái Calendar. Chỉ một poller, một scheduler và một bên gửi tại mỗi thời điểm. Bật worker sau khi xử lý các điều kiện retention, scan và cleanup.
 - Khi sai lệch, dừng hệ mới và giữ bản chụp đích. Trước khi có ghi mới, có thể chuyển lại DB và ứng dụng cũ. Sau khi có ghi mới, đối soát thay đổi tài khoản, xóa user, ACK, Caldera và payOS trước khi quay lui. Không phục hồi mù bản cũ, tránh hồi sinh tài khoản đã xóa hoặc gửi trùng. Giữ bản sao và mapping có thời hạn, hủy an toàn sau nghiệm thu.

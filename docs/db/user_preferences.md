@@ -2,7 +2,7 @@
 
 [← Mục lục](../README.md) · uthCalendar / Database
 
-M02 giữ hai cờ thông báo từ users và để trống ngày mute.
+Khi chuyển dữ liệu, Core giữ hai cờ thông báo từ users và để trống ngày mute.
 
 | Cột                      | Kiểu        | Cho NULL | Mặc định |
 | ------------------------ | ----------- | -------- | -------- |

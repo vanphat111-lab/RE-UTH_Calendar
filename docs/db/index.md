@@ -1,8 +1,8 @@
-# PostgreSQL và 17 bảng đích
+# PostgreSQL và 17 bảng nghiệp vụ
 
 [← Mục lục](../README.md) · uthCalendar / Database
 
-PostgreSQL 15+, schema public. Dùng Alembic quản lý DDL. Các file mô tả schema logic, chưa phải migration đã chạy. now tương ứng NOW(). UUID do ứng dụng cấp khi tạo mới, giữ ID hiện hữu khi chuyển. updated_at do repository cập nhật. Số lần thử và vi phạm không âm. Timestamp lưu theo thời điểm tuyệt đối, tính ngày nghiệp vụ ở Asia/Ho_Chi_Minh.
+PostgreSQL 15+, schema public. Dùng Alembic quản lý DDL. Xem [các revision hiện hành](../../migrations/versions) để đối chiếu kiểu và ràng buộc. now tương ứng NOW(). UUID do ứng dụng cấp khi tạo mới, giữ ID hiện hữu khi chuyển. updated_at do repository cập nhật. Số lần thử và vi phạm không âm. Timestamp lưu theo thời điểm tuyệt đối, tính ngày nghiệp vụ ở Asia/Ho_Chi_Minh.
 
 ```mermaid
 erDiagram

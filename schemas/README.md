@@ -1,9 +1,11 @@
-# Schema
+# Schema và ví dụ
 
-- [0001.sql](0001.sql) là DDL cho [16 bảng](../docs/db/index.md), được Alembic chạy trực tiếp. Giữ nguyên baseline sau khi phát hành. Tạo revision tiếp theo bằng `uv run alembic revision -m "describe change"` và viết upgrade, downgrade. Không chạy SQL riêng trước Alembic.
-- [openapi.yaml](openapi.yaml) là bản nháp OpenAPI 3.1 cho [34 operation](../docs/api/index.md). Dùng Bearer, X-End-User-Id cho thao tác user và admin. Response JSON thành công dùng data và meta. Ví dụ nghiệp vụ minh họa phần data. Một số object như thống kê admin, trạng thái cleanup và kết quả kết nối provider còn mở.
-- [delivery.schema.json](delivery.schema.json) kiểm tra phần data của [SSE](../docs/api/sse.md). Kiểm tra thêm payload bằng $defs theo tên event của frame, như trong [test](../tests/test_contracts.py). Bỏ qua heartbeat và stream.connected. ACK dùng components.schemas.Ack trong OpenAPI.
+| Tệp | Dùng khi |
+|---|---|
+| [openapi.yaml](openapi.yaml) | Tra [35 thao tác API v1](../docs/api/index.md), header, tham số, body, mã HTTP và schema phản hồi |
+| [delivery.schema.json](delivery.schema.json) | Kiểm tra JSON trong dòng `data` của [SSE](../docs/api/sse.md), sau đó kiểm tra `payload` với `$defs` tương ứng tên event |
+| [0001.sql](0001.sql) | Đọc cấu trúc DB ban đầu. [Alembic](../migrations/versions) áp dụng các thay đổi tiếp theo |
 
-Các trường đề xuất như blocked_count và last_result chưa nằm trong baseline. Chưa bật tự động xóa trước khi có cơ chế lưu bằng chứng bị chặn và đối soát giao tin.
+Tích hợp từ bên ngoài dùng [kiểu dữ liệu API](../docs/api/data.md). [17 bảng nghiệp vụ](../docs/db/index.md) là chi tiết nội bộ. Chạy `uv run alembic upgrade head` với DATABASE_URL của DB đích hoặc để dịch vụ migrate trong Compose thực hiện. Không chạy riêng SQL baseline trước Alembic.
 
-Schema hiện hành gồm baseline 0001 và [revision 0002](../migrations/versions/0002_spam_windows.py) bổ sung users.spam_windows. Dùng Alembic để áp dụng cả hai.
+Dùng `uv run pytest -q tests/test_contracts.py` để kiểm tra tài liệu với schema và danh sách route của Core. Khi thêm bảng hoặc cột, tạo revision mới thay vì sửa baseline đã phát hành.

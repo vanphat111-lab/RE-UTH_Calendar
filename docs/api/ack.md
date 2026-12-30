@@ -34,8 +34,20 @@ Khóa hoặc cập nhật có điều kiện theo client, delivery, attempt và 
 
 Lease cơ sở 60 giây, deadline.reminder được cộng 2 giây mỗi bài để gửi tuần tự, tối đa 5 lần, backoff có jitter và tôn trọng retry_after. Kiểm tra hạn tin trước khi gửi lại. Khi tin dài cần chia phần, theo dõi phần đã gửi và đặt timeout phù hợp. Crash sau Telegram success trước khi lưu ACK có thể gây trùng. Chấp nhận giao lại trong giới hạn retry, không hứa exactly-once.
 
-C12 xử lý riêng retention.requested, phân biệt lỗi bị chặn với RECIPIENT_UNREACHABLE chung. Áp dụng [quy tắc ba lần bị chặn](../components/retention.md) trước khi kết thúc delivery. Không dùng tổng attempts để suy ra số lần bị chặn. Chỉ RETRYABLE_FAILURE với error.code bằng BOT_BLOCKED được tính.
+Core xử lý riêng retention.requested, phân biệt lỗi bị chặn với RECIPIENT_UNREACHABLE chung. Áp dụng [quy tắc ba lần bị chặn](../components/retention.md) trước khi kết thúc delivery. Không dùng tổng attempts để suy ra số lần bị chặn. Chỉ RETRYABLE_FAILURE với error.code bằng BOT_BLOCKED được tính.
 
-C09 nhận ACK muộn nếu tin còn hạn và attempt vẫn đang IN_FLIGHT. Khi cấp attempt mới, ACK cũ trả 409. Scheduler chuyển tin quá hạn sang EXPIRED và tin hết lease lần cuối sang FAILED. error.code dài 1–64 ký tự ASCII gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang. retry_after là số giây nguyên từ 0 đến 2147483647, mặc định 0.
+Core nhận ACK muộn nếu tin còn hạn và attempt vẫn đang IN_FLIGHT. Khi cấp attempt mới, ACK cũ trả 409. Scheduler chuyển tin quá hạn sang EXPIRED và tin hết lease lần cuối sang FAILED. error.code dài 1–64 ký tự ASCII gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang. retry_after là số giây nguyên từ 0 đến 2147483647, mặc định 0.
 
 Với retention.requested, ACK DELIVERED có thể gửi thêm delivered_at dạng RFC 3339 có múi giờ, lấy thời điểm nền tảng nhận phần cuối của tin. Mốc này phải nằm giữa requested_at và lúc Core xử lý ACK. Thiếu trường này, Core lấy giờ DB tại ACK thành công đầu tiên. ACK lặp phải dùng lại cùng body. Gửi timestamp không hợp lệ trả 422, ngoài khoảng hợp lệ hoặc dùng cho loại tin khác trả 409. Sau lần chặn thứ ba, Core giữ [biên nhận tối thiểu](../db/retention_receipts.md) để client gửi lại ACK khi mất HTTP response.
+
+## Gửi kết quả bằng curl
+
+Dùng token của client đã mở stream. Thay hai UUID bằng giá trị của frame đang xử lý. Lệnh này xác nhận giao thành công nên chỉ chạy sau khi nền tảng nhận đủ các phần của tin.
+
+```bash
+DELIVERY_ID=ae65e230-262b-42dd-a6cc-582bc3bd5629
+ATTEMPT_ID=cf536a15-9ea2-4a38-81b8-2624227b19b1
+curl -i -X PUT "$BASE/v1/deliveries/$DELIVERY_ID/result" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  --data "$(printf '{"attempt_id":"%s","status":"DELIVERED"}' "$ATTEMPT_ID")"
+```
