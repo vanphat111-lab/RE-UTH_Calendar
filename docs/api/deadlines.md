@@ -41,11 +41,11 @@ Mỗi nguồn có status, items hoặc error. Một nguồn lỗi vẫn trả k�
 
 ## Thử trên máy local
 
-Đặt `BASE`, `TOKEN`, `TEST_USER` theo client và user đã liên kết. Lấy giá trị `ID` từ `data.course.items[].id` trước khi chạy PATCH. Đổi `course` thành `thnn` nếu chọn mục từ THNN.
+Đặt [các biến Bash](quickstart.md) `BASE`, `TOKEN`, `TEST_USER` theo client và user đã liên kết. Lấy giá trị `ID` từ `data.course.items[].id` trước khi chạy PATCH. Đổi `course` thành `thnn` nếu chọn mục từ THNN.
 
 ```bash
 curl -sS -H "Authorization: Bearer $TOKEN" -H "X-End-User-Id: $TEST_USER" \
-  "$BASE/v1/deadlines?start_date=$(date +%F)&days=14" | jq
+  "$BASE/v1/deadlines?start_date=$(TZ=Asia/Ho_Chi_Minh date +%F)&days=14" | jq
 
 curl -sS -X PATCH -H "Authorization: Bearer $TOKEN" -H "X-End-User-Id: $TEST_USER" \
   -H 'Content-Type: application/json' --data '{"completed":true}' \

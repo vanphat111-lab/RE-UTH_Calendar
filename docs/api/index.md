@@ -1,8 +1,10 @@
-# Danh mục 35 operation v1
+# API v1 · 35 thao tác
 
-[← Mục lục](../README.md) · uthCalendar / REST, SSE và ACK
+[← Mục lục](../README.md) · [Bắt đầu](quickstart.md) · [Xác thực và lỗi](conventions.md) · [Dữ liệu](data.md) · [OpenAPI](../../schemas/openapi.yaml)
 
-| Nhóm|Method|Endpoint|Đầu vào hoặc mục đích|Kết quả dự kiến |
+Chọn tên nhóm để xem chi tiết. Các đường dẫn dùng URL gốc của Core. Tham số trong ngoặc nhọn được thay bằng giá trị thật đã mã hóa theo từng đoạn URL.
+
+| Nhóm|Method|Endpoint|Đầu vào hoặc mục đích|Phản hồi |
 |---|---|---|---|---|
 | [account](account.md) | DELETE | `/v1/account` | X-Account-Revision | 204 đã xóa |
 | [account](account.md) | GET | `/v1/account` | Trạng thái đăng ký | 200 registered, updated_at |

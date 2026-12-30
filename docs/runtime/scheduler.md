@@ -2,12 +2,12 @@
 
 [← Mục lục](../README.md) · uthCalendar / Runtime và lịch chạy
 
-Một APScheduler trong Core, timezone Asia/Ho_Chi_Minh. Giữ mốc cũ trừ mục đánh dấu đề xuất. C08 dùng APScheduler 3.11.4 trong lifespan. Cron đánh thức bộ lập lịch mỗi phút và một lần khi khởi động. Bảng bên dưới là kế hoạch toàn Core. C09 dọn delivery hết hạn, C10 thêm nhắc lịch và deadline.
+Một APScheduler trong Core, timezone Asia/Ho_Chi_Minh. Core khởi động scheduler khi JOBS_ENABLED=true. Cron đánh thức bộ lập lịch mỗi phút và một lần khi khởi động.
 
 - Khi khởi động, Core kiểm tra mốc 03:00 gần nhất, kể cả mốc hôm trước nếu bây giờ chưa tới 03:00. Cùng một ngày chỉ tạo một job dọn. Các ngày cũ hơn không cần chạy bù vì lượt dọn xử lý mọi dấu đã hết hạn tại lúc chạy.
 - Nếu có WEATHER_API_KEY, mỗi lần khởi động tạo một lượt mới cho ba cơ sở do RAM trống. Từ 04:00 đến 22:00 tạo một job mỗi cơ sở vào đầu giờ. Không phát lại tất cả các giờ đã bỏ lỡ. Job đã ghi DB vẫn được xử lý. Khi mất DB, cron thử ghi lại ở phút tiếp theo.
-- C10 chạy theo [quy tắc thông báo](../components/notification.md). Nếu khởi động muộn, Core chỉ tạo job nhắc trong 15 phút đầu kể từ mốc. Các job đã ghi DB được xử lý đến hạn tin.
-- C12 kiểm tra mốc 06:00 gần nhất khi khởi động. Mỗi client có khóa job riêng cho từng ngày và từng mốc dọn 5 phút. Worker có thể xử lý muộn khi đang bận, nút hết hiệu lực ngay tại expires_at.
+- Core chạy theo [quy tắc thông báo](../components/notification.md). Nếu khởi động muộn, Core chỉ tạo job nhắc trong 15 phút đầu kể từ mốc. Các job đã ghi DB được xử lý đến hạn tin.
+- Core kiểm tra mốc 06:00 gần nhất khi khởi động. Mỗi client có khóa job riêng cho từng ngày và từng mốc dọn 5 phút. Worker có thể xử lý muộn khi đang bận, nút hết hiệu lực ngay tại expires_at.
 
 | Giờ địa phương|Việc |
 |---|---|

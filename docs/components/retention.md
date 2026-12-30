@@ -10,13 +10,13 @@ Nếu Telegram xác nhận người dùng chặn bot, thử lại thêm hai lầ
 
 Tuần tự hóa confirm, delete, request-all và cleanup bằng khóa theo user. Sau khi lấy khóa, đọc lại request_id và điều kiện xóa. Xác nhận và cleanup không cùng thay đổi một yêu cầu.
 
-Khi xóa, ghi nhật ký, dọn delivery cá nhân theo client và recipient, xóa user cùng phiên, job và dữ liệu phụ thuộc trong một transaction. Sau commit hủy việc trong RAM nếu có thể, bỏ kết quả HTTP cũ, chặn ghi hoặc gửi cho user mới. Giữ các cleanup Caldera đã được yêu cầu rõ ràng. Không tự gọi DELETE /v1/sync/calendars khi đổi MSSV hoặc xóa user. Xem [đề xuất ngắt đồng bộ](../operations/proposals.md).
+Khi xóa, ghi nhật ký, dọn delivery cá nhân theo client và recipient, xóa user cùng phiên, job và dữ liệu phụ thuộc trong một transaction. Sau commit hủy việc trong RAM nếu có thể, bỏ kết quả HTTP cũ, chặn ghi hoặc gửi cho user mới. Giữ các cleanup Caldera đã được yêu cầu rõ ràng. Không tự gọi DELETE /v1/sync/calendars khi đổi MSSV hoặc xóa user.
 
 ## Điều kiện kiểm thử
 
-Kiểm tra các mốc thời gian, nút cũ, gửi lại và xóa trong [bộ nghiệm thu](../operations/tests.md).
+Kiểm tra các mốc thời gian, nút cũ, gửi lại và xóa trong [test retention](../../tests/test_retention.py).
 
-## Triển khai C12
+## Yêu cầu hàng loạt và xử lý khi bot bị chặn
 
 Mỗi lần request-all, Core thay request_id và request_batch trong cùng giao dịch với job. Các đợt của cùng client được tuần tự hóa. Job chạy lại sau commit kiểm tra cờ applied. Không hồi sinh yêu cầu đã xác nhận hoặc của đợt cũ.
 

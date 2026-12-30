@@ -2,16 +2,6 @@
 
 [← Mục lục](../README.md) · [REST](../api/index.md) · [SSE](../api/sse.md)
 
-## Kế hoạch triển khai
-
-| Bước | Phạm vi | Tiêu chí nghiệm thu |
-|---|---|---|
-| T01 | C10, C14 và hợp đồng SSE | Một đợt deadline có cả Course và THNN, giữ được lỗi từng nguồn và đọc được tin cũ |
-| T02 | Frontend aiogram 3, HTTPX và bộ hiển thị | Lịch ngày, tuần, deadline dùng chung định dạng khi tra cứu và khi nhận SSE. Escape HTML và kiểm tra link |
-| T03 | Điều hướng, hội thoại, quyền | Bàn phím chính theo liên kết, nút con inline, tên nút cũ, /cancel, tài khoản, thông báo, Calendar, donate, feedback, admin |
-| T04 | Giao tin | Một stream cho client, ACK sau phần cuối, khôi phục tiến độ khi retry, xử lý chặn bot và quá giới hạn |
-| T05 | Docker và kiểm thử | Tách tiến trình Telegram khỏi Core. Chạy test giả lập trước khi dùng bot thử nghiệm. Không tự kích hoạt polling hoặc broadcast production |
-
 ## Nguyên tắc giao diện
 
 - Giữ /start, /login, /help, /feedback. Hôm nay, ngày mai và deadline vào thẳng kết quả. Chỉ hội thoại riêng được đọc dữ liệu cá nhân.
@@ -51,13 +41,3 @@ PYTHONPATH=src uv run --locked --env-file .env python -m uth_telegram
 - Chỉ một stream cho mỗi client. SSE mở lại sau lỗi có backoff. Với một đợt nhiều bài, frontend gửi tuần tự, ghi số phần đã gửi rồi ACK sau phần cuối. Nếu Telegram nhận tin trước lúc tiến độ được lưu mà tiến trình chết, phần đó có thể bị gửi lại. Nếu mất volume thì mất cả tiến độ và mã nút.
 - Cần thử thực tế trên điện thoại trước khi chuyển bot. Kiểm tra hiển thị link, tin im lặng, đổi tài khoản, timeout, quyền admin, kết nối Google/Microsoft/iCloud, thanh toán và hành vi khi chặn bot. Khi nâng cấp, drain các job Moodle cũ trước mốc nhắc mới để tránh hai phiên bản cùng quét một đợt.
 - Nút đánh dấu chỉ cập nhật ghi chú cá nhân. Nút cũ thiếu nguồn yêu cầu người dùng quét lại. Hai nguồn có cùng ID vẫn được xử lý độc lập. Các dòng đếm thời gian phản ánh thời điểm tải, người dùng có thể tải lại để xem dữ liệu mới.
-
-## Nội dung thông báo ra mắt đề xuất
-
-Dùng mục Quản trị → Broadcast, xem trước và chỉ xác nhận khi đã sẵn sàng phát hành.
-
-> 🎉 uthCalendar có giao diện mới!
->
-> Bạn có thể xem lịch hôm nay ngay từ menu chính. Deadline Course và THNN được xếp chung theo hạn nộp. Chạm tên bài để mở, dùng nút bên dưới để đánh dấu đã xong.
->
-> Tài khoản đã liên kết và cài đặt nhắc vẫn được giữ. Dấu hoàn thành và tạm ngưng nhắc trong ngày trước khi chuyển hệ thống được đặt lại. Gõ /start để mở menu mới.

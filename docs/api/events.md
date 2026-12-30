@@ -15,4 +15,4 @@
 | stream.connected | Thông tin kết nối tùy chọn | Không |
 | heartbeat | Comment SSE | Không |
 
-Dùng chung kiểu dữ liệu [buổi học](schedules.md) và [deadline](deadlines.md). Tránh HTML, Markdown hoặc callback Telegram trong payload nghiệp vụ. Tin lỗi nguồn tự động cần giữ đúng quy tắc hiển thị cũ, kiểm chứng bằng fixture trước khi đóng băng payload.
+Dùng chung kiểu dữ liệu [buổi học](schedules.md) và [deadline](deadlines.md). Tránh HTML, Markdown hoặc callback Telegram trong payload nghiệp vụ. Kiểm tra từng payload với [JSON Schema](../../schemas/delivery.schema.json).

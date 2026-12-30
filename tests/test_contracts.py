@@ -73,7 +73,37 @@ def test_ack() -> None:
 
 
 def test_links() -> None:
-    for page in [ROOT / "README.md", *DOCS.rglob("*.md")]:
+    for page in [*ROOT.glob("*.md"), SCHEMAS / "README.md", *DOCS.rglob("*.md")]:
         for target in re.findall(r"\]\(([^)]+)\)", page.read_text()):
             if not target.startswith(("https://", "http://", "#")):
                 assert (page.parent / target.split("#")[0]).exists(), (page, target)
+
+
+@pytest.mark.parametrize(
+    ("page", "index", "method", "path", "status"),
+    [
+        ("quickstart", 0, "get", "/account", "200"),
+        ("account", 0, "get", "/account", "200"),
+        ("schedules", 0, "get", "/schedules/day", "200"),
+        ("data", 0, "get", "/schedules/day", "200"),
+        ("data", 1, "get", "/deadlines", "200"),
+        ("data", 2, "patch", "/deadlines/{source}/{id}", "200"),
+        ("deadlines", 0, "get", "/deadlines", "200"),
+        ("notifications", 0, "get", "/notifications/settings", "200"),
+        ("calendar", 0, "get", "/calendar", "200"),
+        ("system", 0, "get", "/system/status", "200"),
+        ("admin", 0, "post", "/admin/broadcasts", "202"),
+        ("donations", 0, "post", "/donations", "200"),
+        ("feedback", 0, "post", "/feedback", "202"),
+    ],
+)
+def test_documented_response(page: str, index: int, method: str, path: str, status: str) -> None:
+    markdown = (DOCS / "api" / f"{page}.md").read_text()
+    blocks = re.findall(r"```json\n(.*?)```", markdown, re.S)
+    example = json.loads(blocks[index])
+    response = API["paths"]["/v1" + path][method]["responses"][status]
+    schema = response["content"]["application/json"]["schema"]
+    if page not in {"quickstart", "feedback"}:
+        schema = schema["properties"]["data"]
+    # Keep local OpenAPI references resolvable when validating a nested example.
+    Draft202012Validator({"components": API["components"], **schema}).validate(example)

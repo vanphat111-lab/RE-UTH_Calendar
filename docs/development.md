@@ -14,7 +14,7 @@
 
 ## Khi thay đổi
 
-1. Đối chiếu [thiết kế](README.md) và tách rõ các [đề xuất](operations/proposals.md) chưa chốt. Thêm dependency bằng uv add và cập nhật uv.lock.
+1. Đối chiếu [API](api/index.md) và [kiến trúc](architecture/system.md). Thêm dependency bằng uv add và cập nhật uv.lock.
 2. Thêm test cho luồng thành công, lỗi và trường hợp chạy lặp. Dùng fake adapter hoặc fixture ẩn danh. Không gửi tin thật, tạo đơn hoặc thay đổi lịch thật khi chạy test.
 3. Thay đổi giao thức phải cập nhật schema, ví dụ và test tương ứng. Thay đổi DB cần revision Alembic mới, kiểm tra nâng và hạ trên DB tạm.
 4. Chạy make format, make check và make test-db nếu liên quan DB. Mô tả ảnh hưởng, cách kiểm chứng và rollback khi gửi review.
@@ -23,7 +23,7 @@
 
 `main ↔ dev ↔ feat(<scope>)`
 
-- main giữ bản ổn định. Tạo dev từ main, tích hợp và nghiệm thu trên dev.
+- Xem [hướng dẫn đóng góp](../CONTRIBUTING.md) nếu gửi PR từ fork. Nhánh dev nhận thay đổi để tích hợp và kiểm thử.
 - Tạo nhánh tính năng từ dev mới nhất. Ví dụ `git switch -c 'feat(core-bootstrap)'` khi đang ở dev. Dùng dấu nháy khi gõ tên có ngoặc trong shell.
 - Commit theo dạng `feat(core-bootstrap): khởi tạo FastAPI lifespan`. Giữ các commit nhỏ trên nhánh local. Trước khi push, đồng bộ bằng `git pull --ff-only origin dev` và chạy kiểm thử. Dùng `git push origin HEAD:dev` để giữ từng commit trên dev. Không cần push nhánh feat riêng. Nếu dev đã tiến lên và không thể fast-forward, tích hợp thay đổi rồi kiểm thử lại, không force push.
 - Phát hành bằng pull request từ dev sang main. Đồng bộ main về dev sau phát hành hoặc sửa lỗi trên main. Không merge nhánh tính năng trực tiếp vào main.
