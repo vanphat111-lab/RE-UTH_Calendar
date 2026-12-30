@@ -862,6 +862,10 @@ paths:
                 properties:
                   data:
                     type: object
+                    additionalProperties: false
+                    required: [status]
+                    properties:
+                      status: {type: string, enum: [ACCEPTED]}
                   meta:
                     type: object
                     properties:
@@ -885,6 +889,8 @@ paths:
               properties:
                 message:
                   type: string
+                  minLength: 1
+                  pattern: '\S'
               required:
               - message
               additionalProperties: false
@@ -1005,6 +1011,14 @@ paths:
                 properties:
                   data:
                     type: object
+                    additionalProperties: false
+                    required: [total, registered, schedule_enabled, deadline_enabled, retention_pending]
+                    properties:
+                      total: {type: integer, minimum: 0}
+                      registered: {type: integer, minimum: 0}
+                      schedule_enabled: {type: integer, minimum: 0}
+                      deadline_enabled: {type: integer, minimum: 0}
+                      retention_pending: {type: integer, minimum: 0}
                   meta:
                     type: object
                     properties:
@@ -1060,6 +1074,8 @@ paths:
               properties:
                 content:
                   type: string
+                  minLength: 1
+                  pattern: '\S'
               required:
               - content
               additionalProperties: false

@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from uth_core.api import health, protocol
 from uth_core.api.v1 import (
     account,
+    admin,
     deadlines,
     delivery,
     donations,
@@ -29,6 +30,7 @@ from uth_core.application.status import Status
 from uth_core.bootstrap.settings import Settings
 from uth_core.infrastructure import database, logging
 from uth_core.infrastructure.accounts import PostgresAccounts
+from uth_core.infrastructure.admin import PostgresAdmin
 from uth_core.infrastructure.calendar import PostgresCalendar
 from uth_core.infrastructure.calendar_sync import Publisher
 from uth_core.infrastructure.calendar_worker import Scanner
@@ -50,6 +52,7 @@ from uth_core.integrations.uth.portal import token_expiry
 from uth_core.integrations.uth.status import reachable
 from uth_core.integrations.uth.transport import UthLogin
 from uth_core.integrations.weather import WeatherApi
+from uth_core.modules.admin import OPERATIONS as ADMIN_OPERATIONS
 from uth_core.modules.payments import CHECK
 from uth_core.modules.sessions import Provider, Sessions
 
@@ -154,6 +157,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 app.state.scheduler = scheduler
                 app.state.jobs = scheduler.worker
+                app.state.admin = PostgresAdmin(
+                    engine,
+                    jobs,
+                    outbox,
+                    app.state.preferences,
+                    weather,
+                    config.admin_ids,
+                    app.state.deliveries.notify,
+                )
+                scheduler.worker.handlers.update(
+                    dict.fromkeys(ADMIN_OPERATIONS, app.state.admin.run)
+                )
                 app.state.payments = None
                 if config.payos_client_id and config.payos_api_key and config.payos_checksum_key:
                     payments = Payments(
@@ -199,6 +214,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(calendar_api.router)
     app.include_router(health.router)
     app.include_router(account.router)
+    app.include_router(admin.router)
     app.include_router(schedules.router)
     app.include_router(deadlines.router)
     app.include_router(system.router)
