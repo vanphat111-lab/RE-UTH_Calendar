@@ -1,8 +1,9 @@
 """Pure Telegram rendering shared by HTTP responses and SSE deliveries."""
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from html import escape
+from html import escape, unescape
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -179,37 +180,86 @@ def lesson(item: dict) -> str:
     return f"<b>{escape(label)}</b>\n{name}" + (f"\n📍 {place}" if place else "")
 
 
+def _fits(text: str) -> bool:
+    # Count the displayed text, excluding markup and link targets.
+    visible = unescape(re.sub(r"<[^>]+>", "", text))
+    return len(visible.encode("utf-16-le")) <= 7800 and len(text.encode()) <= 32000
+
+
 def pages(blocks: list[str], keyboard=None) -> list[View]:
     output = []
     page = ""
     for block in blocks:
-        if page and len((page + block).encode("utf-16-le")) > 7800:
+        candidate = f"{page}\n\n{block}" if page else block
+        if page and not _fits(candidate):
             output.append(View(page))
-            page = ""
-        page = (page + "\n\n" + block).strip()
+            page = block
+        else:
+            page = candidate
     return [*output, View(page, keyboard)]
+
+
+def _week_lesson(item: dict) -> str:
+    label = item.get("start_time")
+    if not label:
+        start, end = item.get("start_period"), item.get("end_period")
+        label = "Chưa có giờ học"
+        if start and end:
+            label = f"Tiết {start}" if start == end else f"Tiết {start}–{end}"
+    name = title(item["subject"], item.get("course_url") or "https://courses.ut.edu.vn/")
+    campus = clean(item.get("campus") or "N/A", 70)
+    status = " (🛑 <b>Tạm ngưng</b>)" if item.get("suspended") else ""
+    return f"   ╰ 📘 <code>{escape(label)}</code>: {name} ({campus}){status}"
+
+
+def _week_blocks(days: list[dict], monday: date) -> list[str]:
+    if not any(day["classes"] for day in days):
+        return [f"🎉 Tuần từ {monday:%d/%m} bạn không có lịch học nào cả. Nghỉ ngơi nhé!"]
+
+    header = (
+        "📅 <b>LỊCH HỌC CẢ TUẦN</b>\n"
+        f"<i>(Từ {monday:%d/%m} đến {monday + timedelta(days=6):%d/%m})</i>\n"
+        "━━━━━━━━━━━━━━━━━━"
+    )
+    footer = (
+        "━━━━━━━━━━━━━━━━━━\n"
+        "💡 <i>Dùng 'Lịch hôm nay' để xem chi tiết phòng học và thời tiết bạn nhé!</i>"
+    )
+    blocks = []
+    for day in days:
+        d = date.fromisoformat(day["date"])
+        name = "Chủ Nhật" if d.weekday() == 6 else f"Thứ {d.weekday() + 2}"
+        heading = f"📍 <b>{name} ({d:%d/%m/%Y}):</b>"
+        lines = [_week_lesson(item) for item in day["classes"]] or ["   ╰ 🏝️ <i>Bạn được nghỉ</i>"]
+        block = heading
+        for line in lines:
+            # Repeat the date if even a single day needs multiple messages.
+            if not _fits(f"{header}\n\n{block}\n{line}\n\n{footer}"):
+                blocks.append(block)
+                block = heading
+            block += "\n" + line
+        blocks.append(block)
+    blocks[0] = header + "\n\n" + blocks[0]
+    blocks[-1] += "\n\n" + footer
+    return blocks
 
 
 def schedule(data: dict, now: datetime, auto=False) -> list[View]:
     week = "days" in data
     target = date.fromisoformat(data["start_date" if week else "date"])
-    blocks = []
     if week:
-        blocks.append(f"🗓 <b>Tuần {target:%d/%m} – {target + timedelta(days=6):%d/%m}</b>")
-    for day in data["days"] if week else [data]:
-        d = date.fromisoformat(day["date"])
-        items = day["classes"]
-        if auto and d == now.date() and now.hour >= 12:
+        blocks = _week_blocks(data["days"], target)
+    else:
+        items = data["classes"]
+        if auto and target == now.date() and now.hour >= 12:
             items = [
                 i for i in items if not i.get("end_time") or i["end_time"] > now.strftime("%H:%M")
             ]
             if not items:
                 return []
-        heading = f"📅 <b>{DAYS[d.weekday()]}, {d:%d/%m}</b>"
+        heading = f"📅 <b>{DAYS[target.weekday()]}, {target:%d/%m}</b>"
         heading += f" · {len(items)} buổi" if items else " · Không có lịch học"
-        blocks.append(heading)
-        blocks.extend(lesson(i) for i in items)
-    blocks.append(f"🕒 Cập nhật lúc {now:%H:%M}")
+        blocks = [heading, *(lesson(i) for i in items), f"🕒 Cập nhật lúc {now:%H:%M}"]
     kind, step = ("week", 7) if week else ("day", 1)
     nav = [
         ("◀ Trước", f"{kind}:{target - timedelta(days=step)}"),

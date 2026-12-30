@@ -393,3 +393,41 @@ async def test_calendar_destinations_and_donation(env):
     core.request.assert_awaited_with(42, "donations", "POST", dict(amount=20000))
     with pytest.raises(Problem):
         await flow.handle(42, message(), button(confirm), True)
+
+
+def test_week_keeps_sunday_with_lessons_despite_long_links():
+    item = dict(
+        subject="SQL & C",
+        start_time="20:10",
+        end_time="22:40",
+        campus="CS1",
+        room="B201",
+        course_url="https://courses.ut.edu.vn/" + "a" * 1000,
+    )
+    days = [
+        dict(date=f"2027-01-{i:02}", classes=[] if i in (8, 9) else [item]) for i in range(4, 11)
+    ]
+    (view,) = schedule(dict(start_date="2027-01-04", days=days), NOW)
+    assert "LỊCH HỌC CẢ TUẦN" in view.text and "Từ 04/01 đến 10/01" in view.text
+    assert view.text.count("Bạn được nghỉ") == 2
+    assert "Chủ Nhật (10/01/2027):</b>\n   ╰ 📘 <code>20:10</code>" in view.text
+    assert view.text.count(item["course_url"]) == 5
+    assert "SQL &amp; C</b></a> (CS1)" in view.text
+    assert "B201" not in view.text and "22:40" not in view.text
+    assert isinstance(view.keyboard, InlineKeyboardMarkup)
+    assert view.keyboard.inline_keyboard[0][1].callback_data == "week:2027-01-11"
+
+
+def test_week_empty_and_oversized_day():
+    classes = []
+    week = dict(start_date="2027-01-04", days=[dict(date="2027-01-10", classes=classes)])
+    assert "không có lịch học nào cả" in schedule(week, NOW)[0].text
+    classes.extend(
+        dict(subject="X" * 330, start_period=2, end_period=4, suspended=True) for _ in range(20)
+    )
+    views = schedule(week, NOW)
+    assert len(views) > 1
+    assert sum(v.text.count("Tạm ngưng") for v in views) == 20
+    for view in views:
+        assert "Chủ Nhật (10/01/2027):</b>\n   ╰ 📘 <code>Tiết 2–4</code>" in view.text
+    assert "Lịch hôm nay" in views[-1].text and views[-1].keyboard
