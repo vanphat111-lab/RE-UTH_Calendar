@@ -12,3 +12,4 @@
 !src/uth_core/**
 **/__pycache__
 **/*.pyc
+.env

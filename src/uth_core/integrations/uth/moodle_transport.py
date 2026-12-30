@@ -1,5 +1,3 @@
-"""Moodle network adapter. Cookie jars and redirect checks belong to the caller."""
-
 from time import monotonic
 
 import httpx
