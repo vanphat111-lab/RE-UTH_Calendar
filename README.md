@@ -40,17 +40,21 @@ uv run --env-file .env alembic current
 
 Alembic chỉ tạo schema trên đích. Không áp dụng lên database cũ. Để chuyển user và Calendar từ legacy.dump, xem [hướng dẫn migration M01, M02, M04, M05](docs/operations/migration.md).
 
-## Chạy Core
+## Chạy hệ thống mới
+
+Chỉ cần `docker-compose.yaml` và `.env` trên máy chủ khi các image đã phát hành. Nếu chuyển từ hệ thống cũ, hãy [chạy migration và kiểm tra dữ liệu](docs/operations/migration.md) trước khi mở bot.
+
+Đặt `CLIENT_TOKENS='{"telegram":"TOKEN_RIENG"}'`, `TELEGRAM_CORE_TOKEN` bằng cùng token và `TELEGRAM_BOT_TOKEN` từ BotFather. Thay TOKEN_RIENG bằng chuỗi ngẫu nhiên. Đặt ENCRYPTION_KEY bằng khóa Fernet để liên kết UTH. Dừng poller cũ trước khi dùng lại token bot.
 
 Dùng Docker Compose v2 trên database mới. Sao chép .env.example thành .env nếu chưa có và đặt POSTGRES_PASSWORD bằng kết quả `openssl rand -hex 32`. Compose tự dựng DATABASE_URL trỏ tới db nội bộ. DATABASE_URL trong .env dành cho chạy trực tiếp.
 
 ```sh
-docker compose up --build --wait
+docker compose up -d --pull always --wait
 curl -f http://127.0.0.1:8080/readyz
-docker compose down
+docker compose ps
 ```
 
-Compose chờ PostgreSQL, chạy migration một lần rồi khởi động Core. Volume pgdata giữ dữ liệu sau khi dừng. /healthz chỉ kiểm tra tiến trình, /readyz cần truy vấn được users.spam_windows, notification_deliveries.last_result và calendar_subscriptions.pending_batch. Xem API tại http://127.0.0.1:8080/docs.
+Khi PostgreSQL sẵn sàng, service migrate chạy Alembic một lần để cập nhật schema rồi thoát. Core và Telegram nhận toàn bộ biến từ `.env`, kể cả khóa riêng của dịch vụ khác. Đặt các cờ ứng dụng trực tiếp trong file này. Nếu Alembic lỗi, API không khởi động. Telegram chờ Core trả /readyz thành công. Volume pgdata giữ dữ liệu sau khi dừng. /healthz chỉ kiểm tra tiến trình, /readyz cần truy vấn được users.spam_windows, notification_deliveries.last_result và calendar_subscriptions.pending_batch. Xem API tại http://127.0.0.1:8080/docs.
 
 Chạy ngoài Docker sau khi nâng schema trên DB dev bằng lệnh sau.
 
@@ -75,15 +79,15 @@ Migration 0002 thêm spam_windows. Migration 0003 thêm last_result và index h�
 
 ## Image phát hành trên GHCR
 
-Mỗi push vào main chạy kiểm tra code và PostgreSQL. Khi các bước này đạt, GitHub Actions build một image linux/amd64 bằng Buildx, chạy migration và kiểm tra /healthz, /readyz với chính image đó. Workflow dùng cache GitHub Actions và GITHUB_TOKEN với quyền packages:write cho job phát hành.
+Mỗi push vào main chạy kiểm tra code và PostgreSQL. Khi các bước này đạt, GitHub Actions build song song hai image linux/amd64 bằng Buildx. Job Core chạy migration và kiểm tra /healthz, /readyz. Cả hai image dùng 7 ký tự đầu của SHA làm tag. Workflow dùng cache GitHub Actions và GITHUB_TOKEN với quyền packages:write cho job phát hành.
 
-- `ghcr.io/vanphat111-lab/re-uth_calendar:<sha>` dùng 7 ký tự đầu của SHA tại đầu nhánh trong lần push.
-- `ghcr.io/vanphat111-lab/re-uth_calendar:latest` chỉ cập nhật nếu SHA vẫn là đầu main. Push nhánh khác và pull request chỉ kiểm thử.
+- Core và công cụ nhập dữ liệu dùng `ghcr.io/vanphat111-lab/re-uth_calendar:<sha>`.
+- Bot dùng `ghcr.io/vanphat111-lab/re-uth_calendar-telegram:<sha>`, kiểm tra khởi tạo SQLite offline.
+- Cả hai tag `latest` chỉ cập nhật nếu SHA vẫn là đầu main. Push nhánh khác và pull request chỉ kiểm thử.
 
 Sau lần phát hành đầu tiên, trên máy x86-64 có Docker Compose và .env đã cấu hình, dùng lệnh sau để chạy image đã build. Với package private, đăng nhập GHCR bằng tài khoản có quyền đọc package trước khi pull.
 
 ```sh
-export CORE_IMAGE=ghcr.io/vanphat111-lab/re-uth_calendar:latest
 docker compose pull
 docker compose up --no-build --pull never --wait
 ```
@@ -132,7 +136,7 @@ docker compose exec -T db psql -U uth -d uth -c 'SELECT type,status,attempts,run
 
 ## C09 · Giao thông báo qua SSE và ACK
 
-Chạy `docker compose up -d --build --wait` để cập nhật image và migration. Đặt TOKEN bằng token của client trong CLIENT_TOKENS. Hai endpoint này xác thực theo client, không cần X-End-User-Id.
+Chạy `docker compose up -d --pull always --wait` để cập nhật image và migration. Đặt TOKEN bằng token của client trong CLIENT_TOKENS. Hai endpoint này xác thực theo client, không cần X-End-User-Id.
 
 ```sh
 curl -N -H "Authorization: Bearer $TOKEN" -H 'Accept: text/event-stream' \
@@ -153,7 +157,7 @@ Xem [kết nối lại SSE](docs/api/sse.md) và [ACK khi gửi lỗi](docs/api/
 
 ## C10 · Cài đặt và lịch nhắc
 
-C10 dùng các bảng hiện có. Chạy `docker compose up -d --build --wait` để cập nhật Core. Khi bật JOBS_ENABLED và có ENCRYPTION_KEY, Core tự gọi UTH cho tài khoản đủ điều kiện của client có trong CLIENT_TOKENS, kể cả khi chưa mở SSE. Để chỉ thử API thủ công, đặt JOBS_ENABLED=false trước khi khởi động.
+C10 dùng các bảng hiện có. Chạy `docker compose up -d --pull always --wait` để cập nhật Core. Khi bật JOBS_ENABLED và có ENCRYPTION_KEY, Core tự gọi UTH cho tài khoản đủ điều kiện của client có trong CLIENT_TOKENS, kể cả khi chưa mở SSE. Để chỉ thử API thủ công, đặt JOBS_ENABLED=false trước khi khởi động.
 
 Đặt TOKEN và END_USER_ID của tài khoản đã liên kết, rồi chạy trong Bash. Hai lệnh cuối thay đổi cài đặt thực và tắt nhắc lịch cho hôm nay.
 
@@ -172,7 +176,7 @@ Xem [quy tắc thông báo](docs/components/notification.md) và [hợp đồng 
 
 Đặt `CALDERA_API_URL` là URL gốc Core truy cập được, bỏ phần /v1. Đặt `CALDERA_API_KEY` bằng khóa ứng dụng Caldera. Google và Microsoft cần thêm `CALDERA_REDIRECT_URI` trỏ về frontend sau OAuth. Dùng HTTPS khi đi qua mạng ngoài. Không đặt mật khẩu iCloud trong .env. Core chạy được khi chưa cấu hình Caldera.
 
-Chạy `docker compose up -d --build --wait` để cập nhật migration. Đặt TOKEN và END_USER_ID của tài khoản UTH đã liên kết rồi thử trong Bash.
+Chạy `docker compose up -d --pull always --wait` để cập nhật migration. Đặt TOKEN và END_USER_ID của tài khoản UTH đã liên kết rồi thử trong Bash.
 
 ```bash
 BASE=http://127.0.0.1:8080/v1
@@ -185,7 +189,7 @@ Mở URL nhận được và cấp quyền. Tiếp tục theo [hướng dẫn ch
 
 ## C12 · Retention
 
-Chạy `docker compose up -d --build --wait` để cập nhật Core và migration 0005. Khi JOBS_ENABLED=true, Core tạo yêu cầu sau 30 ngày tại lượt 06h và kiểm tra hết hạn mỗi 5 phút. Thời hạn 48 giờ bắt đầu sau [ACK giao thành công](docs/api/ack.md). Khi chuyển dữ liệu cũ, đối soát mốc giao trước khi bật job.
+Chạy `docker compose up -d --pull always --wait` để cập nhật Core và migration 0005. Khi JOBS_ENABLED=true, Core tạo yêu cầu sau 30 ngày tại lượt 06h và kiểm tra hết hạn mỗi 5 phút. Thời hạn 48 giờ bắt đầu sau [ACK giao thành công](docs/api/ack.md). Khi chuyển dữ liệu cũ, đối soát mốc giao trước khi bật job.
 
 Kiểm tra bằng dữ liệu giả với `PYTEST_ADDOPTS=tests/test_retention.py make test-db`. Để xem thống kê trên máy local, dùng token và ID admin thuộc cùng client.
 
@@ -200,7 +204,7 @@ Xem [xác nhận hoặc xóa](docs/api/retention.md) và [quản trị](docs/api
 
 Đặt `PAYOS_CLIENT_ID`, `PAYOS_API_KEY` và `PAYOS_CHECKSUM_KEY` trong .env của Core. Thiếu một giá trị, API donate trả 503. Bật `JOBS_ENABLED=true` để theo dõi đơn và cấu hình ADMIN_IDS để nhận thông báo. C13 dùng lại job và delivery của Core. Không cần migration mới.
 
-Chạy `docker compose up -d --build --wait` để cài SDK và nạp cấu hình. Xem [POST /v1/donations](docs/api/donations.md) và [luồng kiểm tra đơn](docs/components/payment.md). Gọi API khi cấu hình khóa thật sẽ tạo đơn payOS thật. Để thử bằng payOS giả lập và PostgreSQL tạm, chạy lệnh sau.
+Chạy `docker compose up -d --pull always --wait` để cài SDK và nạp cấu hình. Xem [POST /v1/donations](docs/api/donations.md) và [luồng kiểm tra đơn](docs/components/payment.md). Gọi API khi cấu hình khóa thật sẽ tạo đơn payOS thật. Để thử bằng payOS giả lập và PostgreSQL tạm, chạy lệnh sau.
 
 ```bash
 PYTEST_ADDOPTS=tests/test_payments.py make test-db
@@ -245,4 +249,4 @@ Xem [API quản trị](docs/api/admin.md) và [góp ý](docs/api/feedback.md). L
 
 ## Telegram v2
 
-Xem [kế hoạch, cấu hình bot và hướng dẫn chạy thử](docs/components/telegram.md). Frontend aiogram 3 chạy độc lập qua REST và SSE. Compose mặc định chỉ chạy Core. Muốn chạy Telegram, dùng thêm docker-compose.telegram.yaml và profile telegram. Dùng riêng một bot và client thử nghiệm trước khi chuyển production.
+Xem [kế hoạch, cấu hình bot và hướng dẫn chạy thử](docs/components/telegram.md). Frontend aiogram 3 chạy độc lập qua REST và SSE. Compose mặc định chạy cả Core và Telegram. Dùng riêng một bot và client thử nghiệm trước khi chuyển production.

@@ -39,14 +39,12 @@ Dùng project riêng cho diễn tập. Thay tên project khi chuyển thật và
 
 ```bash
 export COMPOSE_PROJECT_NAME=reuth_rehearsal
-docker compose up -d --wait db
-docker compose run --rm --build migrate
 make migration-restore
 make migration-preflight
 make migration-dry-run
 ```
 
-Dịch vụ migrate chỉ chạy Alembic. Lệnh restore chạy PostgreSQL 16 cô lập trong mạng nội bộ, pg_restore một transaction, tạo tài khoản đọc và build image công cụ từ source. Không công khai cổng DB. Các khóa tạm trong migration-data phải được bảo vệ cùng bản backup. Không chạy song song nhiều project dùng chung thư mục migration-data.
+Script dùng riêng `docker-compose.migration.yaml`, không cần token BotFather. Lệnh restore kéo PostgreSQL 16 và image Core đã phát hành, khởi tạo DB đích, chạy Alembic rồi phục hồi bản sao nguồn trong mạng nội bộ bằng pg_restore một transaction và tạo tài khoản đọc. Image Core chứa cả công cụ nhập. Để cố định phiên bản, đặt CORE_IMAGE và TELEGRAM_IMAGE cùng tag SHA ngắn trong .env trước khi bắt đầu. Không công khai cổng DB. Các khóa tạm trong migration-data phải được bảo vệ cùng bản backup. Không chạy song song nhiều project dùng chung thư mục migration-data.
 
 Preflight và dry-run cùng kiểm tra đầy đủ snapshot, kiểu dữ liệu, ràng buộc Calendar, thông tin đăng nhập và đích. Cả hai dùng bảng tạm theo kết nối, không ghi vào bảng nghiệp vụ hay tăng sequence. Báo cáo JSON tại `migration-data/reports/` được thay thế mỗi lần chạy. Kiểm tra counts, null_preferences, pending_retention, delete_pending và requires_cleanup_review trước khi ghi.
 
@@ -58,7 +56,7 @@ make migration-calendar
 make migration-verify
 ```
 
-Hoặc dùng `make migration-all` sau khi DB đích đã lên revision 0005. Lệnh này phục hồi hoặc dùng lại đúng bản dump đã phục hồi, chạy apply và verify. Để thử lại sau khi gián đoạn, giữ nguyên project, cấu hình và dump. Khi đổi code, chạy lại migration-restore để build lại image. Dịch vụ Core của project phải dừng, kể cả khi JOBS_ENABLED=false. Tự kiểm tra các tiến trình khác có thể ghi vào cùng database.
+Hoặc dùng `make migration-all` để thực hiện cả bước chuẩn bị DB đích. Lệnh này phục hồi hoặc dùng lại đúng bản dump đã phục hồi, chạy apply và verify. Để thử lại sau khi gián đoạn, giữ nguyên project, cấu hình và dump. Khi đổi phiên bản, chạy lại migration-restore để kéo image. Core và Telegram của project phải dừng, kể cả khi JOBS_ENABLED=false. Tự kiểm tra các tiến trình khác có thể ghi vào cùng database.
 
 | Mã lỗi | Xử lý |
 |---|---|
@@ -68,7 +66,9 @@ Hoặc dùng `make migration-all` sau khi DB đích đã lên revision 0005. L�
 | REVIEW_PENDING_DELETIONS | Đối soát lệnh xóa trước khi cho phép nhập. Không có lệnh xóa bên ngoài nào được gửi bởi công cụ |
 | USERS_REQUIRED, INCOMPLETE | Hoàn tất M02 rồi M04 trước khi verify |
 
-Chỉ nghiệm thu khi verify trả PASS, remaining_users bằng 0 và calendar_done bằng true. Verify áp dụng **trước khi mở hệ thống**, vì sau đó job, phiên đăng nhập và dữ liệu thực có thể thay đổi. Khởi động thử với `JOBS_ENABLED=false docker compose up -d --build --wait core` khi không có Core khác dùng cổng 8080. Đối soát quyền và dữ liệu mẫu trước khi mở frontend và worker. Với bản diễn tập, giữ cách ly dịch vụ ngoài.
+Chỉ nghiệm thu khi verify trả PASS, remaining_users bằng 0 và calendar_done bằng true. Verify áp dụng **trước khi mở hệ thống**, vì sau đó job, phiên đăng nhập và dữ liệu thực có thể thay đổi. Đặt JOBS_ENABLED=false trong .env rồi chạy thử với `docker compose up -d --wait core` khi không có Core khác dùng cổng 8080. Đối soát quyền và dữ liệu mẫu trước khi mở frontend và worker. Với bản diễn tập, giữ cách ly dịch vụ ngoài.
+
+Khi chuyển thật, sau khi verify đạt và bot cũ đã dừng, giữ nguyên COMPOSE_PROJECT_NAME để dùng lại volume pgdata. Điền cấu hình Telegram và chạy `docker compose up -d --wait` trong cùng thư mục. Kiểm tra `docker compose ps` và `docker compose logs --tail=50 core telegram`. Đừng dùng --remove-orphans khi còn cần bản phục hồi.
 
 Sau khi xác nhận có bản backup an toàn, có thể dùng `make migration-discard-source` để bỏ container và volume ẩn danh của bản phục hồi. Lệnh này giữ nguyên file dump, báo cáo, khóa tạm và volume pgdata đích. Không dùng docker compose down -v để dọn bản phục hồi. Giữ các file nhạy cảm có thời hạn và xóa an toàn khi kết thúc thời gian quay lui.
 

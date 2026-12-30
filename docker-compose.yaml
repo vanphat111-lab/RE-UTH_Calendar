@@ -1,32 +1,7 @@
-x-core: &core
-  build: .
-  environment:
-    DATABASE_URL: postgresql+asyncpg://uth:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db/uth
-    LOG_LEVEL: ${LOG_LEVEL:-INFO}
-    CLIENT_TOKENS:
-    ADMIN_IDS:
-    ENCRYPTION_KEY:
-    JOBS_ENABLED: ${JOBS_ENABLED:-true}
-    WEATHER_API_KEY:
-    PAYOS_CLIENT_ID:
-    PAYOS_API_KEY:
-    PAYOS_CHECKSUM_KEY:
-    CALDERA_API_URL: ${CALDERA_API_URL:-}
-    CALDERA_API_KEY:
-    CALDERA_REDIRECT_URI: ${CALDERA_REDIRECT_URI:-}
-    UTH_CONCURRENCY: ${UTH_CONCURRENCY:-3}
-    UTH_CACHE_SIZE: ${UTH_CACHE_SIZE:-1024}
-  read_only: true
-  tmpfs: [/tmp]
-  logging:
-    driver: local
-    options:
-      max-size: 10m
-      max-file: "3"
-
 services:
   db:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: uth
       POSTGRES_DB: uth
@@ -38,16 +13,26 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
   migrate:
-    image: ${CORE_IMAGE:-reuth-migrate:local}
-    <<: *core
+    image: &core_image ${CORE_IMAGE:-ghcr.io/vanphat111-lab/re-uth_calendar:latest}
+    environment: &database
+      DATABASE_URL: postgresql+asyncpg://uth:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db/uth
     depends_on:
       db:
         condition: service_healthy
     command: ["alembic", "upgrade", "head"]
+
   core:
-    image: ${CORE_IMAGE:-reuth-core:local}
-    <<: *core
+    image: *core_image
+    env_file: .env
+    environment: *database
+    read_only: true
+    tmpfs: [/tmp]
+    logging: &logging
+      driver: local
+      options: {max-size: 10m, max-file: "3"}
+    restart: unless-stopped
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -60,5 +45,23 @@ services:
       timeout: 4s
       retries: 12
 
+  telegram:
+    image: ${TELEGRAM_IMAGE:-ghcr.io/vanphat111-lab/re-uth_calendar-telegram:latest}
+    restart: unless-stopped
+    depends_on:
+      core:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      TELEGRAM_CORE_URL: http://core:8080/v1/
+      TELEGRAM_STATE: /state/telegram.sqlite3
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - telegram_state:/state
+    stop_grace_period: 20s
+    logging: *logging
+
 volumes:
   pgdata:
+  telegram_state:

@@ -22,7 +22,7 @@
 
 ## Cấu hình và chạy thử
 
-Tạo bot thử nghiệm riêng. Dùng client thử nghiệm trong CLIENT_TOKENS và ADMIN_IDS. TELEGRAM_CORE_TOKEN là giá trị token của đúng client. TELEGRAM_BOT_TOKEN là token BotFather. Frontend chỉ nhận hai token này cùng các tùy chọn TELEGRAM_*, không cần DATABASE_URL hoặc khóa Fernet. Không chạy hai poller chung bot. Khi chuyển từ webhook cần dừng dịch vụ cũ và gỡ webhook có chủ đích trước.
+Tạo bot thử nghiệm riêng. Dùng client thử nghiệm trong CLIENT_TOKENS và ADMIN_IDS. TELEGRAM_CORE_TOKEN là giá trị token của đúng client. TELEGRAM_BOT_TOKEN là token BotFather. Compose nạp toàn bộ .env vào bot, bao gồm các khóa của Core. Không chạy hai poller chung bot. Khi chuyển từ webhook cần dừng dịch vụ cũ và gỡ webhook có chủ đích trước.
 
 - TELEGRAM_SSE mặc định false. Bật true để nhận delivery của toàn bộ client, kể cả các tin đã chờ sẵn. Tắt worker Core vẫn có thể còn delivery cũ. Chỉ bật trên dữ liệu thử khi diễn tập.
 - TELEGRAM_DONATE mặc định false. Bật khi đã cấu hình payOS và xác định đúng môi trường. Sau xác nhận, bot tạo đơn thật nếu Core có khóa thật.
@@ -34,9 +34,9 @@ Chạy trong project thử nghiệm mới với .env đã cấu hình đủ hai 
 
 ```bash
 export COMPOSE_PROJECT_NAME=reuth_telegram_test
-export JOBS_ENABLED=false TELEGRAM_SSE=false
-docker compose -f docker-compose.yaml -f docker-compose.telegram.yaml --profile telegram up -d --build --wait telegram
-docker compose -f docker-compose.yaml -f docker-compose.telegram.yaml --profile telegram logs -f telegram
+# Đặt JOBS_ENABLED=false và TELEGRAM_SSE=false trong .env trước khi chạy.
+docker compose up -d --pull always --wait telegram
+docker compose logs -f telegram
 ```
 
 Nếu 8080 bị chiếm hoặc Core đã chạy riêng, có thể chạy frontend bằng Python từ thư mục dự án. Đặt TELEGRAM_CORE_URL tới Core phù hợp với hậu tố /v1/. Mặc định là http://127.0.0.1:8080/v1/.

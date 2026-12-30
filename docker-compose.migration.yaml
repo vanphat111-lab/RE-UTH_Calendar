@@ -1,5 +1,27 @@
-# Overlay for offline transfers only. The restored copy has no published port.
+# Standalone offline transfer via scripts/migration.sh. Keep the runtime project name.
 services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: uth
+      POSTGRES_DB: uth
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "uth", "-d", "uth"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    image: &core_image ${CORE_IMAGE:-ghcr.io/vanphat111-lab/re-uth_calendar:latest}
+    environment:
+      DATABASE_URL: postgresql+asyncpg://uth:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db/uth
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
   legacy-db:
     image: postgres:16
     networks: [legacy]
@@ -15,22 +37,21 @@ services:
       - /var/lib/postgresql/data
 
   legacy-import:
-    build: .
+    image: *core_image
+    profiles: [transfer]
     networks: [legacy, default]
     read_only: true
     tmpfs: [/tmp]
+    env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://uth:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db/uth
       LEGACY_DATABASE_URL: postgresql://legacy_reader:${RESTORE_READER_PASSWORD:?use make migration-restore}@legacy-db/legacy
-      CLIENT_TOKENS:
-      ENCRYPTION_KEY:
-      LEGACY_CLIENT_ID:
-      LEGACY_TIMEZONE:
-      LEGACY_ENCRYPTION_KEY:
-      LEGACY_ALLOW_CLEANUP: ${LEGACY_ALLOW_CLEANUP:-false}
       JOBS_ENABLED: "false"
     entrypoint: ["python", "-m", "uth_core.legacy_migration"]
 
 networks:
   legacy:
     internal: true
+
+volumes:
+  pgdata:

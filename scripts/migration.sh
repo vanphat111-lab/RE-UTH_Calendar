@@ -21,7 +21,7 @@ export RESTORE_ADMIN_PASSWORD RESTORE_READER_PASSWORD
 RESTORE_ADMIN_PASSWORD=$(<"$dir/admin.key")
 RESTORE_READER_PASSWORD=$(<"$dir/reader.key")
 [[ "$RESTORE_READER_PASSWORD" =~ ^[0-9a-f]{64}$ ]] || exit 1
-compose=(docker compose -f docker-compose.yaml -f docker-compose.migration.yaml)
+compose=(docker compose -f docker-compose.migration.yaml --profile transfer)
 if [[ "$action" == discard-source ]]; then
     # Only the anonymous volume on the temporary service. Never remove the target pgdata.
     "${compose[@]}" rm --stop --force --volumes legacy-db
@@ -29,13 +29,16 @@ if [[ "$action" == discard-source ]]; then
 fi
 test -s "$dump" || { echo 'Missing migration-data/legacy.dump' >&2; exit 1; }
 digest=$(sha256sum "$dump" | cut -d' ' -f1)
-running=$("${compose[@]}" ps --status running -q core)
-if [[ -n "$running" ]]; then
-    echo 'Core is running. Use an isolated Compose project or stop Core before import.' >&2
+running=$("${compose[@]}" ps --orphans=true --services --status running)
+if grep -Eq '^(core|telegram)$' <<< "$running"; then
+    echo 'Stop Core and Telegram before import or use an isolated Compose project.' >&2
     exit 1
 fi
 
 restore_source() {
+    "${compose[@]}" pull db migrate legacy-db
+    "${compose[@]}" up -d --wait db
+    "${compose[@]}" run --rm --no-deps -T migrate
     "${compose[@]}" up -d --wait --no-recreate legacy-db
     local existing
     existing=$("${compose[@]}" exec -T legacy-db sh -c 'cat "$PGDATA/import.sha256" 2>/dev/null || true')
@@ -55,7 +58,6 @@ ALTER ROLE legacy_reader SET default_transaction_read_only = on;
 SQL
         printf '%s\n' "$digest" | "${compose[@]}" exec -T legacy-db sh -c 'cat > "$PGDATA/import.sha256"'
     fi
-    "${compose[@]}" build legacy-import
 }
 
 run_import() {
