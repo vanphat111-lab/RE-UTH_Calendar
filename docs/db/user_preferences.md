@@ -2,7 +2,7 @@
 
 [← Mục lục](../README.md) · uthCalendar / Database
 
-Nguồn chuyển đổi **users và Redis**.
+M02 giữ hai cờ thông báo từ users và để trống ngày mute.
 
 | Cột                      | Kiểu        | Cho NULL | Mặc định |
 | ------------------------ | ----------- | -------- | -------- |

@@ -2,7 +2,7 @@
 
 [← Mục lục](../README.md) · uthCalendar / Database
 
-Nguồn chuyển đổi **Redis**.
+Core tạo dữ liệu mới khi vận hành. Bảng này nằm ngoài [phạm vi chuyển dữ liệu](../operations/migration.md).
 
 | Cột                 | Kiểu        | Cho NULL | Mặc định |
 | ------------------- | ----------- | -------- | -------- |

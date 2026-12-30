@@ -2,7 +2,7 @@
 
 [← Mục lục](../README.md) · uthCalendar / Database
 
-Nguồn chuyển đổi **user_deletion_logs**.
+Core tạo dữ liệu mới khi vận hành. Bảng này nằm ngoài [phạm vi chuyển dữ liệu](../operations/migration.md).
 
 | Cột|Kiểu|Cho NULL|Mặc định |
 |---|---|---|---|
@@ -15,6 +15,6 @@ Nguồn chuyển đổi **user_deletion_logs**.
 
 **Quan hệ** — Không tham chiếu user trực tiếp.
 
-Độc lập user. Đề xuất pseudonymize subject_ref, xác nhận thời hạn lưu và nhu cầu truy vết trước chuyển đổi.
+Độc lập user. Core ghi subject_ref bằng ID nội bộ khi xóa user.
 
 Xem [quy ước và ERD](index.md).

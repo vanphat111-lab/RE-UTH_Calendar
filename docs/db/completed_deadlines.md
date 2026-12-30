@@ -2,7 +2,7 @@
 
 [← Mục lục](../README.md) · uthCalendar / Database
 
-Nguồn chuyển đổi **completed_tasks**.
+Core tạo dữ liệu mới khi vận hành. Bảng này nằm ngoài [phạm vi chuyển dữ liệu](../operations/migration.md).
 
 | Cột|Kiểu|Cho NULL|Mặc định |
 |---|---|---|---|
@@ -17,6 +17,6 @@ Nguồn chuyển đổi **completed_tasks**.
 
 **Quan hệ** — user_id → users.id, ON DELETE CASCADE.
 
-source thuộc course hoặc thnn. Index expires_at. Dữ liệu cũ không rõ nguồn cần mapping tạm. Không tự gán course.
+source thuộc course hoặc thnn. Index expires_at.
 
 Xem [quy ước và ERD](index.md).
