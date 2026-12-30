@@ -152,7 +152,7 @@ async def test_scans(env):
     state, http, client = env
     for path, sources in [
         ("portal", {"portal"}),
-        ("deadlines", {"course", "thnn"}),
+        ("deadlines", {"deadlines"}),
         ("portal", set()),
         ("deadlines", set()),
     ]:

@@ -75,35 +75,137 @@
       "additionalProperties": false
     },
     "deadline.reminder": {
-      "type": "object",
-      "properties": {
-        "source": {
-          "enum": [
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "start_date": {
+              "type": "string",
+              "format": "date"
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "course": {
+              "type": "object",
+              "oneOf": [
+                {
+                  "properties": {
+                    "status": {
+                      "const": "SUCCESS"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "items"
+                  ]
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": "ERROR"
+                    },
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "error"
+                  ]
+                }
+              ]
+            },
+            "thnn": {
+              "type": "object",
+              "oneOf": [
+                {
+                  "properties": {
+                    "status": {
+                      "const": "SUCCESS"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "items"
+                  ]
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": "ERROR"
+                    },
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "error"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "start_date",
+            "days",
             "course",
             "thnn"
-          ]
+          ],
+          "additionalProperties": false
         },
-        "start_date": {
-          "type": "string",
-          "format": "date"
-        },
-        "days": {
-          "type": "integer"
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "enum": [
+                "course",
+                "thnn"
+              ]
+            },
+            "start_date": {
+              "type": "string",
+              "format": "date"
+            },
+            "days": {
+              "type": "integer"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "required": [
+            "source",
+            "start_date",
+            "days",
+            "items"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "source",
-        "start_date",
-        "days",
-        "items"
-      ],
-      "additionalProperties": false
+      ]
     },
     "payment.confirmed": {
       "type": "object",

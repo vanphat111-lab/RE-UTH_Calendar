@@ -32,7 +32,7 @@ async def test_slots():
     assert not due_slots(MONDAY.replace(hour=18))
     assert len(due_slots(MONDAY + timedelta(days=1))) == 1
     slots = due_slots(MONDAY)
-    assert [s.source for s in slots] == ["portal", "course", "thnn"]
+    assert [s.source for s in slots] == ["portal", "deadlines"]
     assert slots[0].target == MONDAY.date() + timedelta(days=1)
     assert all(s.expires == MONDAY + timedelta(hours=5) for s in slots)
 
@@ -136,7 +136,7 @@ async def test_monday_offline_reconnect(linked, failed):
     scheduler.reminders.planned = None
     await scheduler.tick()
     jobs = await run_jobs(state, uid)
-    assert len(jobs) == 3
+    assert len(jobs) == 2
     await http.patch(SETTINGS, json={"deadline_enabled": False})
     store = state.deliveries.store
     assert state.deliveries.connect(client)
@@ -155,12 +155,12 @@ async def test_monday_offline_reconnect(linked, failed):
         state.deliveries.disconnect(client)
     assert not await store.claim(client)
     await http.patch(SETTINGS, json={"deadline_enabled": True})
-    sources = set()
-    while item := await store.claim(client):
-        assert item.event == "deadline.reminder"
-        assert item.data["payload"]["items"][0]["id"] == "1"
-        sources.add(item.data["payload"]["source"])
-    assert sources == ({"course"} if failed else {"course", "thnn"})
+    item = await store.claim(client)
+    assert item and item.event == "deadline.reminder"
+    payload = item.data["payload"]
+    assert payload["course"]["items"][0]["id"] == "1"
+    assert payload["thnn"]["status"] == ("ERROR" if failed else "SUCCESS")
+    assert not await store.claim(client)
 
 
 @db
@@ -215,3 +215,32 @@ async def test_lost_lease_and_removed_account(linked):
     assert len(await run_jobs(state, uid)) == 1
     assert calls == [uid]
     assert not await state.deliveries.store.claim(client)
+
+
+@db
+async def test_telegram_ack_with_real_core(linked):
+    from unittest.mock import AsyncMock
+
+    from uth_core.modules.delivery import Delivery
+    from uth_telegram.client import Core, Journal
+    from uth_telegram.events import Consumer
+    from uth_telegram.flows import Flows
+    from uth_telegram.transport import Frontend
+
+    state, http, client, _ = linked
+    event = Delivery(client, "42", "admin.broadcast", {"content": "Test"}, "telegram-ack")
+    ident = await state.deliveries.store.enqueue(event)
+    frame = await state.deliveries.store.claim(client)
+    journal = Journal(":memory:")
+    # Match the frontend's /v1/ base URL, without a network connection.
+    http.base_url = "http://test/v1/"
+    front = Frontend(AsyncMock(), Flows(Core(http), journal, False))
+    await Consumer(front).deliver(frame.event, frame.data)
+    async with state.engine.begin() as conn:
+        assert (
+            await conn.scalar(
+                text("SELECT status FROM notification_deliveries WHERE id=:id"), dict(id=ident)
+            )
+            == "DELIVERED"
+        )
+    journal.db.close()

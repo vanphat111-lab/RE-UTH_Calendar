@@ -135,7 +135,7 @@ class PostgresAdmin:
                 slots = (
                     [Slot(now, "portal", str(job.id))]
                     if job.kind == PORTAL
-                    else [Slot(now, "course", str(job.id)), Slot(now, "thnn", str(job.id))]
+                    else [Slot(now, "deadlines", str(job.id))]
                 )
                 for slot in slots:
                     succeeded += await self.preferences.plan_on(conn, slot, [client])

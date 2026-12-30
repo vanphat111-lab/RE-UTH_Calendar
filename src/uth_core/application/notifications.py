@@ -39,7 +39,7 @@ class Reminders:
     async def prepare(self, job: Claim) -> None:
         uid = job.user_id
         source = job.payload.get("source")
-        if uid is None or source not in ("portal", "course", "thnn"):
+        if uid is None or source not in ("portal", "course", "thnn", "deadlines"):
             raise PermanentFailure()
         start = datetime.fromisoformat(job.payload["start"]).astimezone(SCHOOL_TZ)
         slot = Slot(start, source, job.payload.get("batch"))
@@ -49,10 +49,28 @@ class Reminders:
             if source == "portal":
                 day = await self.schedules.read(uid, slot.target, weekly=False)
                 assert isinstance(day, Day)
+                classes = day.classes
+                if start.hour in (12, 17) and not slot.batch:
+                    classes = [
+                        c for c in classes if not c.end_time or c.end_time > start.strftime("%H:%M")
+                    ]
+                    if not classes:
+                        return
                 data = dict(
-                    date=slot.target, classes=day.classes, allow_mute=slot.target == start.date()
+                    date=slot.target, classes=classes, allow_mute=slot.target == start.date()
                 )
+            elif source == "deadlines":
+                pair = await self.deadlines.read(uid, start, 7)
+                if isinstance(pair.course, Failure) and isinstance(pair.thnn, Failure):
+                    if any(
+                        f.error.code.endswith(("_TIMEOUT", "_UNAVAILABLE"))
+                        for f in (pair.course, pair.thnn)
+                    ):
+                        raise RuntimeError("NO_DEADLINE_SOURCE")
+                    raise PermanentFailure()
+                data = dict(start_date=slot.target, days=7, course=pair.course, thnn=pair.thnn)
             else:
+                # Previously scheduled per-source jobs remain consumable.
                 result = await self.deadlines.read_source(uid, source, start, 7)
                 if isinstance(result, Failure):
                     if result.error.code.endswith(("_TIMEOUT", "_UNAVAILABLE")):

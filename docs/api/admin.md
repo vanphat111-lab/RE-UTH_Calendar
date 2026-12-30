@@ -47,7 +47,7 @@ Worker gửi admin.report qua SSE cho admin đã yêu cầu. Dùng job_id để 
 |---|---|
 | admin.broadcast | Tin đã xếp hàng theo người nhận. Theo dõi kết quả gửi qua ACK |
 | admin.scans.portal | Tác vụ nhắc lịch hôm nay, bỏ qua người đã mute hôm nay |
-| admin.scans.deadlines | Tác vụ nhắc deadline 7 ngày, Course và THNN được tính riêng |
+| admin.scans.deadlines | Tác vụ nhắc deadline 7 ngày, Course và THNN chung một tác vụ mỗi người |
 | admin.weather.refresh | Cơ sở đã lấy được dự báo mới hoặc gặp lỗi |
 
 Các lệnh quét áp dụng bộ lọc thông báo C10 theo client. Báo cáo đếm số tác vụ đã tạo trước khi worker gọi UTH. Dữ liệu lấy qua luồng gốc nên Calendar có thể cập nhật. Thời tiết trả COMPLETED, PARTIAL hoặc FAILED tùy số cơ sở thành công.

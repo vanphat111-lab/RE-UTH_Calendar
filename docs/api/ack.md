@@ -32,7 +32,7 @@ stateDiagram-v2
 
 Khóa hoặc cập nhật có điều kiện theo client, delivery, attempt và trạng thái. Trả 204 cho kết quả hợp lệ hoặc lặp giống lần hiện hành đã ghi, 409 nếu attempt cũ hoặc kết quả mâu thuẫn, 404 ngoài phạm vi, 422 sai payload. Giữ kết quả gần nhất để so sánh. Mất HTTP response thì retry PUT cùng attempt, tránh gửi lại Telegram.
 
-Lease 60 giây, tối đa 5 lần, backoff có jitter và tôn trọng retry_after. Kiểm tra hạn tin trước khi gửi lại. Khi tin dài cần chia phần, theo dõi phần đã gửi và đặt timeout phù hợp. Crash sau Telegram success trước khi lưu ACK có thể gây trùng. Chấp nhận giao lại trong giới hạn retry, không hứa exactly-once.
+Lease cơ sở 60 giây, deadline.reminder được cộng 2 giây mỗi bài để gửi tuần tự, tối đa 5 lần, backoff có jitter và tôn trọng retry_after. Kiểm tra hạn tin trước khi gửi lại. Khi tin dài cần chia phần, theo dõi phần đã gửi và đặt timeout phù hợp. Crash sau Telegram success trước khi lưu ACK có thể gây trùng. Chấp nhận giao lại trong giới hạn retry, không hứa exactly-once.
 
 C12 xử lý riêng retention.requested, phân biệt lỗi bị chặn với RECIPIENT_UNREACHABLE chung. Áp dụng [quy tắc ba lần bị chặn](../components/retention.md) trước khi kết thúc delivery. Không dùng tổng attempts để suy ra số lần bị chặn. Chỉ RETRYABLE_FAILURE với error.code bằng BOT_BLOCKED được tính.
 

@@ -30,7 +30,7 @@ REMINDER = "notifications.prepare"
 @dataclass(frozen=True)
 class Slot:
     start: datetime
-    source: Literal["portal", "course", "thnn"]
+    source: Literal["portal", "course", "thnn", "deadlines"]
     batch: str | None = None
 
     @property
@@ -61,7 +61,7 @@ def due_slots(now: datetime) -> list[Slot]:
     start = local.replace(minute=0, second=0, microsecond=0)
     slots = [Slot(start, "portal")]
     if start.hour == 19 and start.weekday() == 0:
-        slots.extend([Slot(start, "course"), Slot(start, "thnn")])
+        slots.append(Slot(start, "deadlines"))
     return slots
 
 

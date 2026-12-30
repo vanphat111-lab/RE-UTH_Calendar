@@ -104,7 +104,10 @@ class PostgresDeliveries:
                 )
                 UPDATE notification_deliveries d
                 SET status='IN_FLIGHT',attempts=attempts+1,attempt_id=:attempt,
-                    lease_until=now()+make_interval(secs=>:lease),next_attempt_at=NULL,
+                    lease_until=now()+make_interval(secs=>:lease + CASE WHEN d.event_type='deadline.reminder'
+                        THEN 2*(coalesce(jsonb_array_length(d.payload->'items'),0)
+                          +coalesce(jsonb_array_length(d.payload->'course'->'items'),0)
+                          +coalesce(jsonb_array_length(d.payload->'thnn'->'items'),0)) ELSE 0 END),next_attempt_at=NULL,
                     last_result=NULL,last_error=NULL
                 FROM due WHERE d.id=due.id RETURNING d.*
             """),

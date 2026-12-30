@@ -5,7 +5,7 @@
 | Event|Payload|ACK |
 |---|---|---|
 | schedule.reminder | date, classes theo lịch ngày, allow_mute | Có |
-| deadline.reminder | source, start_date, days, items theo deadline | Có |
+| deadline.reminder | start_date, days, course và thnn theo GET deadlines. Chấp nhận tin cũ có source và items | Có |
 | payment.confirmed | order_code, amount | Có |
 | payment.closed | order_code, amount, status gồm CANCELLED, EXPIRED hoặc TIMED_OUT | Có |
 | retention.requested | request_id, requested_at, expires_at=null khi chưa giao | Có |
